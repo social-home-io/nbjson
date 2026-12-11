@@ -165,8 +165,14 @@ bool datetime_offset(PyObject *dt, Offset &off) {
     return true;
 }
 
+// At least four digits, zero padded.
 template <class W>
-void write_year(W &w, int year) {
+ND_INLINE void write_year(W &w, int year) {
+    if (ND_LIKELY(year >= 1000 && year <= 9999)) {
+        put_2digit(w, static_cast<unsigned>(year) / 100);
+        put_2digit(w, static_cast<unsigned>(year) % 100);
+        return;
+    }
     if (year < 1000) {
         w.put('0');
         if (year < 100) w.put('0');
@@ -176,15 +182,25 @@ void write_year(W &w, int year) {
 }
 
 template <class W>
-void write_micro(W &w, unsigned us) {
+ND_INLINE void write_micro(W &w, unsigned us) {
     w.put('.');
-    put_3digit(w, us / 1000);
-    put_3digit(w, us % 1000);
+    if (ND_LIKELY(us <= 999999)) {
+        put_2digit(w, us / 10000);
+        put_2digit(w, us / 100 % 100);
+        put_2digit(w, us % 100);
+    } else {
+        // only from raw pickle state; written in full, like orjson does
+        w.advance(write_u64(w.cur(), us));
+    }
 }
 
-// Needs 64 bytes reserved.
-template <class W>
-bool write_datetime(W &w, PyObject *dt, Opt opts) {
+// The three writers below take the output position and return the new
+// one (nullptr on failure). The position lives in a local Cursor, so it
+// stays in a register across the many small writes.
+
+// Needs 48 bytes at `out`.
+char *write_datetime(char *out, PyObject *dt, Opt opts) {
+    Cursor w{out};
     write_year(w, PyDateTime_GET_YEAR(dt));
     w.put('-');
     put_2digit(w, PyDateTime_GET_MONTH(dt));
@@ -203,7 +219,7 @@ bool write_datetime(W &w, PyObject *dt, Opt opts) {
     bool has_tz = reinterpret_cast<_PyDateTime_BaseTZInfo *>(dt)->hastzinfo;
     if (has_tz || (opts & opt::NAIVE_UTC)) {
         Offset off;
-        if (!datetime_offset(dt, off)) return false;
+        if (!datetime_offset(dt, off)) return nullptr;
         int sec = off.seconds;
         if (sec == 0) {
             if (opts & opt::UTC_Z) {
@@ -228,23 +244,26 @@ bool write_datetime(W &w, PyObject *dt, Opt opts) {
             put_2digit(w, static_cast<unsigned>(minute_print));
         }
     }
-    return true;
+    return w.p;
 }
 
-template <class W>
-void write_date(W &w, PyObject *d) {
+// Needs 16 bytes at `out`.
+char *write_date(char *out, PyObject *d) {
+    Cursor w{out};
     write_year(w, PyDateTime_GET_YEAR(d));
     w.put('-');
     put_2digit(w, PyDateTime_GET_MONTH(d));
     w.put('-');
     put_2digit(w, PyDateTime_GET_DAY(d));
+    return w.p;
 }
 
-template <class W>
-bool write_time(W &w, PyObject *t, Opt opts) {
+// Needs 24 bytes at `out`.
+char *write_time(char *out, PyObject *t, Opt opts) {
     if (reinterpret_cast<_PyDateTime_BaseTZInfo *>(t)->hastzinfo) {
-        return false;
+        return nullptr;
     }
+    Cursor w{out};
     put_2digit(w, PyDateTime_TIME_GET_HOUR(t));
     w.put(':');
     put_2digit(w, PyDateTime_TIME_GET_MINUTE(t));
@@ -254,7 +273,7 @@ bool write_time(W &w, PyObject *t, Opt opts) {
         unsigned us = PyDateTime_TIME_GET_MICROSECOND(t);
         if (us != 0) write_micro(w, us);
     }
-    return true;
+    return w.p;
 }
 
 // ----------------------------------------------------------------- uuid
@@ -324,31 +343,13 @@ class Serializer {
 
     ~Serializer() { Py_XDECREF(err_msg); }
 
+    // Room every value may use without reserving again: the longest scalar
+    // (a float touches kFloatMaxBytes, a UUID is 38 bytes) fits with slack.
+    static constexpr size_t kValueReserve = 64;
+
     bool serialize(PyObject *op) {
-        if (!w.reserve(64, err)) return false;
-        ObType t;
-        if (ND_LIKELY(obtype_likely(Py_TYPE(op), t))) {
-            switch (t) {
-                case ObType::Str: return write_str(op);
-                case ObType::Int: return write_int(op);
-                case ObType::Bool:
-                    if (op == Py_True) {
-                        w.put("true", 4);
-                    } else {
-                        w.put("false", 5);
-                    }
-                    return true;
-                case ObType::None: w.put("null", 4); return true;
-                case ObType::Float:
-                    put_float(w, PyFloat_AS_DOUBLE(op));
-                    return true;
-                case ObType::List: return write_list(op);
-                case ObType::Dict: return write_dict(op);
-                case ObType::Datetime: return write_datetime_value(op);
-                default: break;
-            }
-        }
-        return serialize_unlikely(op);
+        if (!w.reserve(kValueReserve, err)) return false;
+        return value(op);
     }
 
     bool fail(SerError e) {
@@ -369,6 +370,57 @@ class Serializer {
     unsigned recursion_ = 0;
     unsigned default_calls_ = 0;
     size_t indent_ = 0;
+
+    // Writes one value. The caller has reserved kValueReserve bytes;
+    // strings and containers reserve what they need beyond that.
+    ND_INLINE bool value(PyObject *op) {
+        PyTypeObject *tp = Py_TYPE(op);
+        if (tp == &PyUnicode_Type) return write_str(op);
+        if (tp == &PyLong_Type) return write_int(op);
+        if (tp == &PyBool_Type) {
+            if (op == Py_True) {
+                w.put("true", 4);
+            } else {
+                w.put("false", 5);
+            }
+            return true;
+        }
+        if (op == Py_None) {
+            w.put("null", 4);
+            return true;
+        }
+        if (tp == &PyFloat_Type) {
+            put_float(w, PyFloat_AS_DOUBLE(op));
+            return true;
+        }
+        if (tp == &PyList_Type) {
+            // At the depth limit write_list reports the error.
+            if (PyList_GET_SIZE(op) == 0 && recursion_ != 254) {
+                w.put("[]", 2);
+                return true;
+            }
+            return write_list(op);
+        }
+        if (tp == &PyDict_Type) {
+            // At the depth limit write_dict reports the error.
+            if (PyDict_GET_SIZE(op) == 0 && recursion_ != 254) {
+                w.put("{}", 2);
+                return true;
+            }
+            return write_dict(op);
+        }
+        return value_other(op);
+    }
+
+    ND_NOINLINE bool value_other(PyObject *op) {
+        ObType t;
+        if (obtype_likely(Py_TYPE(op), t)) {
+            // datetime and, from 3.15, frozendict
+            if (t == ObType::Datetime) return write_datetime_value(op);
+            if (t == ObType::Dict) return write_dict(op);
+        }
+        return serialize_unlikely(op);
+    }
 
     // ---- formatting primitives
     ND_INLINE bool open(char c, size_t count) {
@@ -401,7 +453,21 @@ class Serializer {
         w.put(c);
         return true;
     }
-    // Before every element; first == true for the first one.
+    // Before every array element; first == true for the first one. Also
+    // reserves the element's kValueReserve.
+    ND_INLINE bool item_sep_value(bool first) {
+        if constexpr (Pretty) {
+            if (!w.reserve(indent_ + 16 + kValueReserve, err)) return false;
+            if (!first) w.put(',');
+            w.put('\n');
+            w.put_fill(' ', indent_);
+        } else {
+            if (!w.reserve(16 + kValueReserve, err)) return false;
+            if (!first) w.put(',');
+        }
+        return true;
+    }
+    // Before every object member; first == true for the first one.
     ND_INLINE bool item_sep(bool first) {
         if constexpr (Pretty) {
             if (!w.reserve(indent_ + 16, err)) return false;
@@ -416,8 +482,9 @@ class Serializer {
         }
         return true;
     }
-    ND_INLINE bool kv_sep() {
-        if (!w.reserve(16, err)) return false;
+    // Writes `"key":` and leaves kValueReserve bytes reserved for the value.
+    ND_INLINE bool write_key(const char *s, size_t n) {
+        if (!write_escaped(w, s, n, err, 16 + kValueReserve)) return false;
         if constexpr (Pretty) {
             w.put(": ", 2);
         } else {
@@ -480,18 +547,18 @@ class Serializer {
 
     bool write_datetime_value(PyObject *op) {
         if (opts_ & opt::PASSTHROUGH_DATETIME) return write_unknown(op);
-        w.put('"');
-        if (!write_datetime(w, op, opts_)) {
-            return fail(SerError::DatetimeLibraryUnsupported);
-        }
-        w.put('"');
+        char *p = w.cur();
+        *p++ = '"';
+        p = write_datetime(p, op, opts_);
+        if (p == nullptr) return fail(SerError::DatetimeLibraryUnsupported);
+        *p++ = '"';
+        w.advance(static_cast<size_t>(p - w.cur()));
         return true;
     }
 
     // ---- containers
-    template <class GetItem>
-    bool write_array(Py_ssize_t (*size)(PyObject *), PyObject *op,
-                     GetItem get) {
+    template <class GetSize, class GetItem>
+    ND_INLINE bool write_array(PyObject *op, GetSize size, GetItem get) {
         if (ND_UNLIKELY(recursion_ == 254)) {
             return fail(SerError::RecursionLimit);
         }
@@ -505,30 +572,27 @@ class Serializer {
         // Re-read the size every step: a default() callback may shrink
         // the list while we iterate.
         for (Py_ssize_t i = 0; i < size(op); ++i) {
-            if (!item_sep(i == 0)) return false;
-            if (!serialize(get(op, i))) return false;
+            if (!item_sep_value(i == 0)) return false;
+            if (!value(get(op, i))) return false;
         }
         if (!close(']')) return false;
         recursion_--;
         return true;
     }
 
-    static Py_ssize_t list_size(PyObject *op) { return PyList_GET_SIZE(op); }
-    static Py_ssize_t tuple_size(PyObject *op) { return PyTuple_GET_SIZE(op); }
-
-    bool write_list(PyObject *op) {
-        return write_array(&list_size, op, [](PyObject *o, Py_ssize_t i) {
-            return PyList_GET_ITEM(o, i);
-        });
+    ND_NOINLINE bool write_list(PyObject *op) {
+        return write_array(
+            op, [](PyObject *o) { return PyList_GET_SIZE(o); },
+            [](PyObject *o, Py_ssize_t i) { return PyList_GET_ITEM(o, i); });
     }
 
     bool write_tuple(PyObject *op) {
-        return write_array(&tuple_size, op, [](PyObject *o, Py_ssize_t i) {
-            return PyTuple_GET_ITEM(o, i);
-        });
+        return write_array(
+            op, [](PyObject *o) { return PyTuple_GET_SIZE(o); },
+            [](PyObject *o, Py_ssize_t i) { return PyTuple_GET_ITEM(o, i); });
     }
 
-    bool write_dict(PyObject *op) {
+    ND_NOINLINE bool write_dict(PyObject *op) {
         if (ND_UNLIKELY(recursion_ == 254)) {
             return fail(SerError::RecursionLimit);
         }
@@ -552,17 +616,19 @@ class Serializer {
     bool write_dict_generic(PyObject *op) {
         if (!open('{', static_cast<size_t>(PyDict_GET_SIZE(op)))) return false;
         Py_ssize_t pos = 0;
-        PyObject *key, *value;
+        PyObject *key, *value_obj;
         bool first = true;
-        while (PyDict_Next(op, &pos, &key, &value)) {
+        while (PyDict_Next(op, &pos, &key, &value_obj)) {
             if (!item_sep(first)) return false;
             first = false;
             if (ND_UNLIKELY(!PyUnicode_CheckExact(key))) {
                 return fail(SerError::KeyMustBeStr);
             }
-            if (!write_str(key)) return false;
-            if (!kv_sep()) return false;
-            if (!serialize(value)) return false;
+            Py_ssize_t n;
+            const char *s = str_utf8(key, &n);
+            if (ND_UNLIKELY(s == nullptr)) return fail(SerError::InvalidStr);
+            if (!write_key(s, static_cast<size_t>(n))) return false;
+            if (!value(value_obj)) return false;
         }
         return close('}');
     }
@@ -573,11 +639,8 @@ class Serializer {
         for (const KeyItem &it : items) {
             if (!item_sep(first)) return false;
             first = false;
-            if (!write_escaped(w, it.key.data(), it.key.size(), err)) {
-                return false;
-            }
-            if (!kv_sep()) return false;
-            if (!serialize(it.value)) return false;
+            if (!write_key(it.key.data(), it.key.size())) return false;
+            if (!value(it.value)) return false;
         }
         return close('}');
     }
@@ -646,17 +709,24 @@ class Serializer {
             case ObType::Float:
                 put_float(b, PyFloat_AS_DOUBLE(key));
                 break;
-            case ObType::Datetime:
-                if (!write_datetime(b, key, kopts)) {
+            case ObType::Datetime: {
+                char *end = write_datetime(b.cur(), key, kopts);
+                if (end == nullptr) {
                     return fail(SerError::DatetimeLibraryUnsupported);
                 }
+                b.advance(static_cast<size_t>(end - b.cur()));
                 break;
-            case ObType::Date: write_date(b, key); break;
-            case ObType::Time:
-                if (!write_time(b, key, kopts)) {
-                    return fail(SerError::TimeHasTzinfo);
-                }
+            }
+            case ObType::Date:
+                b.advance(
+                    static_cast<size_t>(write_date(b.cur(), key) - b.cur()));
                 break;
+            case ObType::Time: {
+                char *end = write_time(b.cur(), key, kopts);
+                if (end == nullptr) return fail(SerError::TimeHasTzinfo);
+                b.advance(static_cast<size_t>(end - b.cur()));
+                break;
+            }
             case ObType::Uuid:
                 if (!write_uuid(b, key)) return fail(SerError::UuidInvalid);
                 break;
@@ -697,20 +767,25 @@ class Serializer {
                 if (!write_uuid(w, op)) return fail(SerError::UuidInvalid);
                 w.put('"');
                 return true;
-            case ObType::Date:
+            case ObType::Date: {
                 if (opts_ & opt::PASSTHROUGH_DATETIME) return write_unknown(op);
-                w.put('"');
-                write_date(w, op);
-                w.put('"');
+                char *p = w.cur();
+                *p++ = '"';
+                p = write_date(p, op);
+                *p++ = '"';
+                w.advance(static_cast<size_t>(p - w.cur()));
                 return true;
-            case ObType::Time:
+            }
+            case ObType::Time: {
                 if (opts_ & opt::PASSTHROUGH_DATETIME) return write_unknown(op);
-                w.put('"');
-                if (!write_time(w, op, opts_)) {
-                    return fail(SerError::TimeHasTzinfo);
-                }
-                w.put('"');
+                char *p = w.cur();
+                *p++ = '"';
+                p = write_time(p, op, opts_);
+                if (p == nullptr) return fail(SerError::TimeHasTzinfo);
+                *p++ = '"';
+                w.advance(static_cast<size_t>(p - w.cur()));
                 return true;
+            }
             case ObType::StrSubclass: return write_str(op);
             case ObType::Fragment: return write_fragment(op);
             case ObType::Dataclass: return write_dataclass(op);
@@ -793,10 +868,9 @@ class Serializer {
             if (n > 0 && s[0] == '_') continue;
             if (!item_sep(first)) return false;
             first = false;
-            if (!write_escaped(w, s, static_cast<size_t>(n), err)) return false;
-            if (!kv_sep()) return false;
+            if (!write_key(s, static_cast<size_t>(n))) return false;
             Py_INCREF(value);
-            bool ok = serialize(value);
+            bool ok = this->value(value);
             Py_DECREF(value);
             if (!ok) return false;
         }
@@ -848,8 +922,8 @@ class Serializer {
                                 PyUnicode_FromString(
                                     "dataclass field getter failed"));
             }
-            bool ok = write_escaped(w, s, static_cast<size_t>(n), err) &&
-                      kv_sep() && serialize(value);
+            bool ok = write_key(s, static_cast<size_t>(n)) &&
+                      this->value(value);
             Py_DECREF(value);
             if (!ok) return false;
         }
@@ -986,7 +1060,6 @@ ND_COLD PyObject *raise_args(const char *msg) {
 template <bool Pretty>
 PyObject *run(PyObject *obj, PyObject *default_fn, Opt opts) {
     Serializer<Pretty> s(opts, default_fn);
-    if (!s.w.init()) return raise_dumps(SerError::AllocationFailed, nullptr);
     if (!s.serialize(obj)) return raise_dumps(s.err, s.err_msg);
     PyObject *out = s.w.finish((opts & opt::APPEND_NEWLINE) != 0, s.err);
     if (out == nullptr) return raise_dumps(s.err, nullptr);

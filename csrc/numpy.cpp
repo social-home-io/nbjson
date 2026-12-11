@@ -399,7 +399,7 @@ struct ArrayWriter {
             case Kind::Bool: return 5;
             case Kind::F64:
             case Kind::F32:
-            case Kind::F16: return 32;
+            case Kind::F16: return kFloatMaxBytes;
             case Kind::Datetime64: return 48;
             default: return 21;
         }

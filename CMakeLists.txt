@@ -37,6 +37,16 @@ target_compile_definitions(yyjson PRIVATE
 if(NOT MSVC)
     target_compile_options(yyjson PRIVATE -O3)
 endif()
+# GCC on aarch64: with the depth counter in play, loop-invariant motion over
+# yyjson's goto-driven reader pushes its cursor out of a register, and every
+# value then pays a store/load round trip. Without that pass the same source
+# parses about twice as fast (measured with GCC 14: [null, ...] 61 -> 28 us,
+# small ints 98 -> 47 us, [[1,2,3], ...] 191 -> 76 us). Only set where it was
+# measured.
+if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND
+   CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
+    target_compile_options(yyjson PRIVATE -fno-tree-loop-im)
+endif()
 
 # --- extension -----------------------------------------------------------------
 nanobind_add_module(

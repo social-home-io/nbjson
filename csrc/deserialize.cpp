@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // ndjson.loads — parses with upstream yyjson, then builds Python objects
 // iteratively (meteorjson: deeply nested input must not overflow the stack).
+#include <new>
 #include <vector>
 
 #include "common.hpp"
@@ -25,25 +26,64 @@ struct KeyEntry {
 constexpr size_t kKeyCacheSize = 2048;
 KeyEntry g_keys[kKeyCacheSize];
 
+ND_INLINE uint64_t load64(const char *p) {
+    uint64_t v;
+    std::memcpy(&v, p, 8);
+    return v;
+}
+
+ND_INLINE uint32_t load32(const char *p) {
+    uint32_t v;
+    std::memcpy(&v, p, 4);
+    return v;
+}
+
+// Picks the cache slot; a weak hash only costs cache misses, never a wrong
+// key, because a hit compares the key bytes. Tails are read with
+// overlapping fixed-size loads instead of a variable-length copy.
 ND_INLINE uint64_t hash_bytes(const char *p, size_t n) {
     uint64_t h = 0x9E3779B97F4A7C15ULL ^ (n * 0xff51afd7ed558ccdULL);
-    while (n >= 8) {
-        uint64_t v;
-        std::memcpy(&v, p, 8);
-        h = (h ^ v) * 0xbf58476d1ce4e5b9ULL;
-        h ^= h >> 31;
-        p += 8;
-        n -= 8;
-    }
-    if (n > 0) {
-        uint64_t v = 0;
-        std::memcpy(&v, p, n);
+    if (n >= 8) {
+        for (size_t i = 0; i + 8 < n; i += 8) {
+            h = (h ^ load64(p + i)) * 0xbf58476d1ce4e5b9ULL;
+            h ^= h >> 31;
+        }
+        h = (h ^ load64(p + n - 8)) * 0x94d049bb133111ebULL;
+    } else if (n >= 4) {
+        uint64_t v = (static_cast<uint64_t>(load32(p)) << 32) |
+                     load32(p + n - 4);
         h = (h ^ v) * 0x94d049bb133111ebULL;
-        h ^= h >> 29;
+    } else if (n > 0) {
+        uint64_t v = (static_cast<uint64_t>(static_cast<unsigned char>(p[0]))
+                      << 16) |
+                     (static_cast<uint64_t>(
+                          static_cast<unsigned char>(p[n >> 1]))
+                      << 8) |
+                     static_cast<unsigned char>(p[n - 1]);
+        h = (h ^ v) * 0x94d049bb133111ebULL;
     }
+    h ^= h >> 29;
     h *= 0xbf58476d1ce4e5b9ULL;
     h ^= h >> 32;
     return h;
+}
+
+// memcmp(a, b, n) == 0 for the short keys of the cache, without the call.
+ND_INLINE bool bytes_equal(const char *a, const char *b, size_t n) {
+    if (n >= 8) {
+        for (size_t i = 0; i + 8 < n; i += 8) {
+            if (load64(a + i) != load64(b + i)) return false;
+        }
+        return load64(a + n - 8) == load64(b + n - 8);
+    }
+    if (n >= 4) {
+        return load32(a) == load32(b) &&
+               load32(a + n - 4) == load32(b + n - 4);
+    }
+    for (size_t i = 0; i < n; ++i) {
+        if (a[i] != b[i]) return false;
+    }
+    return true;
 }
 
 ND_INLINE bool is_ascii(const char *p, size_t n) {
@@ -58,15 +98,105 @@ ND_INLINE bool is_ascii(const char *p, size_t n) {
     return (acc & 0x8080808080808080ULL) == 0;
 }
 
+// Decodes UTF-8 into `chars` code units of type Unit (the str's storage).
+// Both bounds are checked on every step, so not even malformed input could
+// write past `chars` units or read past `end`. Returns false unless the
+// input was used up exactly.
+template <class Unit>
+ND_INLINE bool decode_utf8(const unsigned char *p, const unsigned char *end,
+                           Unit *out, size_t chars) {
+    size_t i = 0;
+    while (i < chars && p < end) {
+        unsigned char c = *p;
+        if (c < 0x80) {
+            // ASCII run, eight at a time while it lasts.
+            while (chars - i >= 8 && static_cast<size_t>(end - p) >= 8) {
+                uint64_t v;
+                std::memcpy(&v, p, 8);
+                if (v & 0x8080808080808080ULL) break;
+                for (size_t k = 0; k < 8; ++k) out[i + k] = p[k];
+                i += 8;
+                p += 8;
+            }
+            if (i < chars && p < end && *p < 0x80) out[i++] = *p++;
+            continue;
+        }
+        if ((c & 0xF0) == 0xE0) {
+            // Run of three-byte characters (most of the BMP past Latin).
+            do {
+                if (ND_UNLIKELY(static_cast<size_t>(end - p) < 3)) {
+                    return false;
+                }
+                out[i++] = static_cast<Unit>(
+                    (static_cast<Py_UCS4>(p[0] & 0x0F) << 12) |
+                    (static_cast<Py_UCS4>(p[1] & 0x3F) << 6) | (p[2] & 0x3F));
+                p += 3;
+            } while (i < chars && p < end && (*p & 0xF0) == 0xE0);
+            continue;
+        }
+        size_t len = c < 0xE0 ? 2 : 4;
+        if (ND_UNLIKELY(static_cast<size_t>(end - p) < len)) return false;
+        Py_UCS4 cp;
+        if (len == 2) {
+            cp = (static_cast<Py_UCS4>(c & 0x1F) << 6) | (p[1] & 0x3F);
+        } else {
+            cp = (static_cast<Py_UCS4>(c & 0x07) << 18) |
+                 (static_cast<Py_UCS4>(p[1] & 0x3F) << 12) |
+                 (static_cast<Py_UCS4>(p[2] & 0x3F) << 6) | (p[3] & 0x3F);
+        }
+        p += len;
+        out[i++] = static_cast<Unit>(cp);
+    }
+    return i == chars && p == end;
+}
+
+// Builds a str from valid, non-ASCII UTF-8 (yyjson has validated it) in two
+// passes: size it, then decode straight into the str's own storage.
+// PyUnicode_DecodeUTF8 would decode into a scratch buffer and copy.
+ND_NOINLINE PyObject *make_str_non_ascii(const char *s, size_t n) {
+    const unsigned char *p = reinterpret_cast<const unsigned char *>(s);
+    const unsigned char *end = p + n;
+    size_t continuation = 0;
+    unsigned char top = 0;
+    for (size_t i = 0; i < n; ++i) {
+        continuation += (p[i] & 0xC0) == 0x80;
+        top = p[i] > top ? p[i] : top;
+    }
+    size_t chars = n - continuation;
+    // Lead bytes up to 0xC3 encode U+0080..U+00FF, up to 0xEF the rest of
+    // the BMP, 0xF0 and above the astral planes.
+    Py_UCS4 maxchar = top > 0xEF ? 0x10FFFF : top > 0xC3 ? 0xFFFF : 0xFF;
+    PyObject *str = PyUnicode_New(static_cast<Py_ssize_t>(chars), maxchar);
+    if (str == nullptr) return nullptr;
+    bool ok;
+    switch (PyUnicode_KIND(str)) {
+        case PyUnicode_1BYTE_KIND:
+            ok = decode_utf8(p, end, PyUnicode_1BYTE_DATA(str), chars);
+            break;
+        case PyUnicode_2BYTE_KIND:
+            ok = decode_utf8(p, end, PyUnicode_2BYTE_DATA(str), chars);
+            break;
+        default:
+            ok = decode_utf8(p, end, PyUnicode_4BYTE_DATA(str), chars);
+            break;
+    }
+    if (ND_UNLIKELY(!ok)) {
+        // Not reachable for valid UTF-8; let CPython decide.
+        Py_DECREF(str);
+        return PyUnicode_DecodeUTF8(s, static_cast<Py_ssize_t>(n), "strict");
+    }
+    return str;
+}
+
 ND_INLINE PyObject *make_str(const char *p, size_t n) {
     if (n == 0) return PyUnicode_New(0, 0);
-    if (is_ascii(p, n)) {
+    if (ND_LIKELY(is_ascii(p, n))) {
         PyObject *s = PyUnicode_New(static_cast<Py_ssize_t>(n), 127);
         if (s == nullptr) return nullptr;
         std::memcpy(PyUnicode_DATA(s), p, n);
         return s;
     }
-    return PyUnicode_DecodeUTF8(p, static_cast<Py_ssize_t>(n), "strict");
+    return make_str_non_ascii(p, n);
 }
 
 ND_INLINE PyObject *make_hashed_str(const char *p, size_t n) {
@@ -86,7 +216,7 @@ ND_INLINE PyObject *get_key(const char *p, size_t n) {
     uint64_t h = hash_bytes(p, n);
     KeyEntry &e = g_keys[h & (kKeyCacheSize - 1)];
     if (e.str != nullptr && e.hash == h && e.len == n &&
-        std::memcmp(e.bytes, p, n) == 0) {
+        bytes_equal(e.bytes, p, n)) {
         Py_INCREF(e.str);
         return e.str;
     }
@@ -135,6 +265,7 @@ ND_INLINE yyjson_val *next_of(yyjson_val *v) {
     return is_container(v) ? reinterpret_cast<yyjson_val *>(reinterpret_cast<uint8_t *>(v) + v->uni.ofs) : v + 1;
 }
 
+// A container whose remaining children are built later.
 struct Frame {
     PyObject *obj;      // borrowed: owned by its parent (or the root)
     yyjson_val *next;   // next child (array) or next key (object)
@@ -143,12 +274,56 @@ struct Frame {
     bool is_obj;
 };
 
+// Parents of the container being filled. Shallow documents never leave
+// the inline part, so they cost no allocation.
+class FrameStack {
+  public:
+    ND_INLINE bool push(const Frame &f) {
+        if (ND_LIKELY(n_ < kInline)) {
+            inline_[n_++] = f;
+            return true;
+        }
+        return push_heap(f);
+    }
+    ND_INLINE bool empty() const { return n_ == 0; }
+    ND_INLINE Frame pop() {
+        --n_;
+        if (ND_LIKELY(n_ < kInline)) return inline_[n_];
+        Frame f = heap_.back();
+        heap_.pop_back();
+        return f;
+    }
+
+  private:
+    static constexpr size_t kInline = 32;
+    ND_NOINLINE bool push_heap(const Frame &f) {
+        try {
+            heap_.push_back(f);
+        } catch (const std::bad_alloc &) {
+            PyErr_NoMemory();
+            return false;
+        }
+        ++n_;
+        return true;
+    }
+    size_t n_ = 0;
+    Frame inline_[kInline];
+    std::vector<Frame> heap_;
+};
+
 // Builds a fresh container for v (empty), returns new ref.
 ND_INLINE PyObject *new_container(yyjson_val *v) {
     size_t len = unsafe_yyjson_get_len(v);
     if (unsafe_yyjson_is_arr(v)) {
         return PyList_New(static_cast<Py_ssize_t>(len));
     }
+#if PY_VERSION_HEX < 0x030F0000
+    // Sized up front, the dict is not rebuilt while it fills. Up to five
+    // items fit a new dict as it is. (CPython 3.12-3.14 declare this
+    // function in their headers; later versions use the public call until
+    // checked.)
+    if (len > 5) return _PyDict_NewPresized(static_cast<Py_ssize_t>(len));
+#endif
     return PyDict_New();
 }
 
@@ -156,56 +331,87 @@ PyObject *build(yyjson_val *root) {
     if (!is_container(root)) return scalar(root);
     PyObject *top = new_container(root);
     if (top == nullptr) return nullptr;
-    std::vector<Frame> stack;
-    stack.reserve(32);
-    stack.push_back({top, unsafe_yyjson_get_first(root), 0,
-                     unsafe_yyjson_get_len(root), unsafe_yyjson_is_obj(root)});
-    while (!stack.empty()) {
-        Frame &f = stack.back();
-        if (f.index == f.len) {
-            stack.pop_back();
-            continue;
-        }
-        yyjson_val *val;
-        PyObject *key = nullptr;
-        if (f.is_obj) {
-            yyjson_val *k = f.next;
-            val = k + 1;
-            key = get_key(unsafe_yyjson_get_str(k), unsafe_yyjson_get_len(k));
-            if (key == nullptr) goto fail;
-        } else {
-            val = f.next;
-        }
-        f.next = next_of(val);
-        {
-            PyObject *pyval;
-            bool push = false;
-            if (is_container(val)) {
-                pyval = new_container(val);
-                push = pyval != nullptr && unsafe_yyjson_get_len(val) > 0;
-            } else {
-                pyval = scalar(val);
+    FrameStack stack;
+    // The container being filled is described by these locals (kept out of
+    // a struct so they stay in registers); its parents wait on the stack.
+    // One loop per container kind keeps the per-item work small.
+    PyObject *obj = top;                           // borrowed, see Frame
+    yyjson_val *next = unsafe_yyjson_get_first(root);
+    size_t index = 0;
+    size_t len = unsafe_yyjson_get_len(root);
+    bool is_obj = unsafe_yyjson_is_obj(root);
+    for (;;) {
+        yyjson_val *child = nullptr;  // non-empty container to descend into
+        PyObject *pychild = nullptr;
+        if (is_obj) {
+            while (index < len) {
+                yyjson_val *k = next;
+                yyjson_val *val = k + 1;
+                PyObject *key =
+                    get_key(unsafe_yyjson_get_str(k), unsafe_yyjson_get_len(k));
+                if (ND_UNLIKELY(key == nullptr)) goto fail;
+                index++;
+                PyObject *pyval;
+                if (is_container(val)) {
+                    next = next_of(val);
+                    pyval = new_container(val);
+                    if (unsafe_yyjson_get_len(val) > 0) child = val;
+                } else {
+                    next = val + 1;
+                    pyval = scalar(val);
+                }
+                if (ND_UNLIKELY(pyval == nullptr)) {
+                    Py_DECREF(key);
+                    goto fail;
+                }
+                int rc = PyDict_SetItem(obj, key, pyval);
+                Py_DECREF(key);
+                Py_DECREF(pyval);  // the dict holds it now
+                if (ND_UNLIKELY(rc != 0)) goto fail;
+                if (child != nullptr) {
+                    pychild = pyval;
+                    break;
+                }
             }
-            if (pyval == nullptr) {
-                Py_XDECREF(key);
+        } else {
+            while (index < len) {
+                yyjson_val *val = next;
+                PyObject *pyval;
+                if (is_container(val)) {
+                    next = next_of(val);
+                    pyval = new_container(val);
+                    if (unsafe_yyjson_get_len(val) > 0) child = val;
+                } else {
+                    next = val + 1;
+                    pyval = scalar(val);
+                }
+                if (ND_UNLIKELY(pyval == nullptr)) goto fail;
+                PyList_SET_ITEM(obj, static_cast<Py_ssize_t>(index), pyval);
+                index++;
+                if (child != nullptr) {
+                    pychild = pyval;
+                    break;
+                }
+            }
+        }
+        if (child != nullptr) {
+            if (ND_UNLIKELY(!stack.push({obj, next, index, len, is_obj}))) {
                 goto fail;
             }
-            if (f.is_obj) {
-                int rc = PyDict_SetItem(f.obj, key, pyval);
-                Py_DECREF(key);
-                Py_DECREF(pyval);  // dict holds it now
-                if (rc != 0) goto fail;
-            } else {
-                PyList_SET_ITEM(f.obj, static_cast<Py_ssize_t>(f.index), pyval);
-            }
-            f.index++;
-            if (push) {
-                // `f` may dangle after push_back; take values first.
-                stack.push_back({pyval, unsafe_yyjson_get_first(val), 0,
-                                 unsafe_yyjson_get_len(val),
-                                 unsafe_yyjson_is_obj(val)});
-            }
+            obj = pychild;
+            next = unsafe_yyjson_get_first(child);
+            index = 0;
+            len = unsafe_yyjson_get_len(child);
+            is_obj = unsafe_yyjson_is_obj(child);
+            continue;
         }
+        if (stack.empty()) break;
+        Frame f = stack.pop();
+        obj = f.obj;
+        next = f.next;
+        index = f.index;
+        len = f.len;
+        is_obj = f.is_obj;
     }
     return top;
 fail:
@@ -233,6 +439,8 @@ ND_COLD PyObject *raise_loads(const char *msg, PyObject *doc, Py_ssize_t pos) {
     Py_XDECREF(doc);
     return nullptr;
 }
+
+constexpr size_t kStackPool = 8192;
 
 constexpr const char *INVALID_STR =
     "str is not valid UTF-8: surrogates not allowed";
@@ -331,7 +539,11 @@ PyObject *loads(PyObject *, PyObject *obj) {
         // value storage; one pooled allocation per call, like orjson.
         size_t n = static_cast<size_t>(len);
         size_t cap = ((n / 2) * 24 + 256 + 4095) & ~static_cast<size_t>(4095);
-        void *pool = PyMem_Malloc(cap);
+        // Small documents parse in a buffer on the stack.
+        alignas(16) char stack_pool[kStackPool];
+        void *heap_pool = nullptr;
+        void *pool = stack_pool;
+        if (cap > kStackPool) pool = heap_pool = PyMem_Malloc(cap);
         if (pool == nullptr) {
             PyErr_NoMemory();
         } else {
@@ -362,7 +574,7 @@ PyObject *loads(PyObject *, PyObject *obj) {
             } else {
                 result = build(yyjson_doc_get_root(doc));
             }
-            PyMem_Free(pool);
+            PyMem_Free(heap_pool);
         }
     }
     if (have_view) PyBuffer_Release(&view);
