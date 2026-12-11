@@ -69,5 +69,12 @@ endif()
 if(NOT MSVC)
     target_compile_options(_nbjson PRIVATE -O3 -Wall -Wextra -Wno-missing-field-initializers)
 endif()
+if(APPLE)
+    # The module uses a few CPython symbols (PyUnicode_New, _PyBytes_Resize,
+    # _PyDict_NewPresized, …) that are not in nanobind's curated macOS
+    # undefined-symbol list. Resolve all CPython symbols from the host
+    # interpreter at load time, as Python extension modules traditionally do.
+    target_link_options(_nbjson PRIVATE -Wl,-undefined,dynamic_lookup)
+endif()
 
 install(TARGETS _nbjson LIBRARY DESTINATION nbjson)
