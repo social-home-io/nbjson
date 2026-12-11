@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// ndjson.dumps — port of orjson/meteorjson serialize/.
+// nbjson.dumps — port of orjson/meteorjson serialize/.
 #include <algorithm>
 #include <string>
 #include <string_view>
@@ -10,7 +10,7 @@
 #include "numpy.hpp"
 #include "writer.hpp"
 
-namespace ndjson {
+namespace nbjson {
 
 namespace {
 
@@ -998,7 +998,7 @@ const char *error_text(SerError e) {
         case SerError::InvalidStr:
             return "str is not valid UTF-8: surrogates not allowed";
         case SerError::InvalidFragment:
-            return "ndjson.Fragment's content is not of type bytes or str";
+            return "nbjson.Fragment's content is not of type bytes or str";
         case SerError::KeyMustBeStr: return "Dict key must be str";
         case SerError::RecursionLimit: return "Recursion limit reached";
         case SerError::TimeHasTzinfo:
@@ -1122,9 +1122,9 @@ PyObject *dumps(PyObject *, PyObject *const *args, Py_ssize_t nargsf,
     return run<false>(args[0], default_fn, opts);
 }
 
-}  // namespace ndjson
+}  // namespace nbjson
 
-namespace ndjson {
+namespace nbjson {
 
 Globals G;
 
@@ -1191,11 +1191,11 @@ bool init_globals() {
     PyTypeObject *base = type_from("json", "JSONDecodeError");
     if (base == nullptr) return false;
     G.JSONDecodeError = PyErr_NewException(
-        "ndjson.JSONDecodeError", reinterpret_cast<PyObject *>(base), nullptr);
+        "nbjson.JSONDecodeError", reinterpret_cast<PyObject *>(base), nullptr);
     Py_DECREF(base);
     G.fragment_type = create_fragment_type();
     return G.JSONDecodeError != nullptr && G.fragment_type != nullptr &&
            !PyErr_Occurred();
 }
 
-}  // namespace ndjson
+}  // namespace nbjson

@@ -7,7 +7,7 @@ import uuid
 
 import pytest
 
-import ndjson
+import nbjson
 
 from .util import SUPPORTS_GETREFCOUNT, numpy
 
@@ -41,14 +41,14 @@ class TestType:
         """
         dumps() default not callable
         """
-        with pytest.raises(ndjson.JSONEncodeError):
-            ndjson.dumps(Custom(), default=NotImplementedError)
+        with pytest.raises(nbjson.JSONEncodeError):
+            nbjson.dumps(Custom(), default=NotImplementedError)
 
         ran = False
         try:
-            ndjson.dumps(Custom(), default=NotImplementedError)
+            nbjson.dumps(Custom(), default=NotImplementedError)
         except Exception as err:
-            assert isinstance(err, ndjson.JSONEncodeError)
+            assert isinstance(err, nbjson.JSONEncodeError)
             assert str(err) == "default serializer exceeds recursion limit"
             ran = True
         assert ran
@@ -62,7 +62,7 @@ class TestType:
         def default(obj):
             return str(obj)
 
-        assert ndjson.dumps(ref, default=default) == b'"%s"' % str(ref).encode(
+        assert nbjson.dumps(ref, default=default) == b'"%s"' % str(ref).encode(
             "utf-8"
         )
 
@@ -70,7 +70,7 @@ class TestType:
         """
         dumps() default function None ok
         """
-        assert ndjson.dumps(Custom(), default=lambda x: None) == b"null"
+        assert nbjson.dumps(Custom(), default=lambda x: None) == b"null"
 
     def test_default_func_empty(self):
         """
@@ -82,8 +82,8 @@ class TestType:
             if isinstance(obj, set):
                 return list(obj)
 
-        assert ndjson.dumps(ref, default=default) == b"null"
-        assert ndjson.dumps({ref}, default=default) == b"[null]"
+        assert nbjson.dumps(ref, default=default) == b"null"
+        assert nbjson.dumps({ref}, default=default) == b"[null]"
 
     def test_default_func_exc(self):
         """
@@ -93,26 +93,26 @@ class TestType:
         def default(obj):
             raise NotImplementedError
 
-        with pytest.raises(ndjson.JSONEncodeError):
-            ndjson.dumps(Custom(), default=default)
+        with pytest.raises(nbjson.JSONEncodeError):
+            nbjson.dumps(Custom(), default=default)
 
         ran = False
         try:
-            ndjson.dumps(Custom(), default=default)
+            nbjson.dumps(Custom(), default=default)
         except Exception as err:
-            assert isinstance(err, ndjson.JSONEncodeError)
+            assert isinstance(err, nbjson.JSONEncodeError)
             assert str(err) == "Type is not JSON serializable: Custom"
             ran = True
         assert ran
 
     def test_default_exception_type(self):
         """
-        dumps() TypeError in default() raises ndjson.JSONEncodeError
+        dumps() TypeError in default() raises nbjson.JSONEncodeError
         """
         ref = Custom()
 
-        with pytest.raises(ndjson.JSONEncodeError):
-            ndjson.dumps(ref, default=default_raises)
+        with pytest.raises(nbjson.JSONEncodeError):
+            nbjson.dumps(ref, default=default_raises)
 
     def test_default_vectorcall_str(self):
         """
@@ -125,8 +125,8 @@ class TestType:
         obj = SubStr("saasa")
         ref = b'"%s"' % str(obj).encode("utf-8")
         assert (
-            ndjson.dumps(
-                obj, option=ndjson.OPT_PASSTHROUGH_SUBCLASS, default=str
+            nbjson.dumps(
+                obj, option=nbjson.OPT_PASSTHROUGH_SUBCLASS, default=str
             )
             == ref
         )
@@ -137,7 +137,7 @@ class TestType:
         """
         obj = {1, 2}
         ref = b"[1,2]"
-        assert ndjson.dumps(obj, default=list) == ref
+        assert nbjson.dumps(obj, default=list) == ref
 
     def test_default_func_nested_str(self):
         """
@@ -148,7 +148,7 @@ class TestType:
         def default(obj):
             return str(obj)
 
-        assert ndjson.dumps({"a": ref}, default=default) == b'{"a":"%s"}' % str(
+        assert nbjson.dumps({"a": ref}, default=default) == b'{"a":"%s"}' % str(
             ref,
         ).encode("utf-8")
 
@@ -162,7 +162,7 @@ class TestType:
             if isinstance(obj, Custom):
                 return [str(obj)]
 
-        assert ndjson.dumps({"a": ref}, default=default) == b'{"a":["%s"]}' % str(
+        assert nbjson.dumps({"a": ref}, default=default) == b'{"a":["%s"]}' % str(
             ref,
         ).encode("utf-8")
 
@@ -175,7 +175,7 @@ class TestType:
         def default(obj):
             return str(obj)
 
-        assert ndjson.dumps([ref] * 100, default=default) == b"[%s]" % b",".join(
+        assert nbjson.dumps([ref] * 100, default=default) == b"[%s]" % b",".join(
             b'"%s"' % str(ref).encode("utf-8") for _ in range(100)
         )
 
@@ -188,14 +188,14 @@ class TestType:
         def default(obj):
             return bytes(obj)
 
-        with pytest.raises(ndjson.JSONEncodeError):
-            ndjson.dumps(ref, default=default)
+        with pytest.raises(nbjson.JSONEncodeError):
+            nbjson.dumps(ref, default=default)
 
         ran = False
         try:
-            ndjson.dumps(ref, default=default)
+            nbjson.dumps(ref, default=default)
         except Exception as err:
-            assert isinstance(err, ndjson.JSONEncodeError)
+            assert isinstance(err, nbjson.JSONEncodeError)
             assert str(err) == "Type is not JSON serializable: Custom"
             ran = True
         assert ran
@@ -209,15 +209,15 @@ class TestType:
         def default(obj):
             return "\ud800"
 
-        with pytest.raises(ndjson.JSONEncodeError):
-            ndjson.dumps(ref, default=default)
+        with pytest.raises(nbjson.JSONEncodeError):
+            nbjson.dumps(ref, default=default)
 
     def test_default_lambda_ok(self):
         """
         dumps() default lambda
         """
         ref = Custom()
-        assert ndjson.dumps(ref, default=str) == b'"%s"' % str(ref).encode(
+        assert nbjson.dumps(ref, default=str) == b'"%s"' % str(ref).encode(
             "utf-8",
         )
 
@@ -238,20 +238,20 @@ class TestType:
         ref_obj = Custom()
         ref_bytes = b'"%s"' % str(ref_obj).encode("utf-8")
         for obj in [ref_obj] * 100:
-            assert ndjson.dumps(obj, default=CustomSerializer()) == ref_bytes
+            assert nbjson.dumps(obj, default=CustomSerializer()) == ref_bytes
 
     def test_default_recursion(self):
         """
         dumps() default recursion limit
         """
-        assert ndjson.dumps(Recursive(254), default=default_recursive) == b"0"
+        assert nbjson.dumps(Recursive(254), default=default_recursive) == b"0"
 
     def test_default_recursion_reset(self):
         """
         dumps() default recursion limit reset
         """
         assert (
-            ndjson.dumps(
+            nbjson.dumps(
                 [Recursive(254), {"a": "b"}, Recursive(254), Recursive(254)],
                 default=default_recursive,
             )
@@ -269,8 +269,8 @@ class TestType:
 
         if SUPPORTS_GETREFCOUNT:
             refcount = sys.getrefcount(ref)
-        with pytest.raises(ndjson.JSONEncodeError):
-            ndjson.dumps(ref, default=default)
+        with pytest.raises(nbjson.JSONEncodeError):
+            nbjson.dumps(ref, default=default)
         if SUPPORTS_GETREFCOUNT:
             assert sys.getrefcount(ref) == refcount
 
@@ -284,7 +284,7 @@ class TestType:
 
         if SUPPORTS_GETREFCOUNT:
             refcount = sys.getrefcount(ref)
-        ndjson.dumps(ref, default=default)
+        nbjson.dumps(ref, default=default)
         if SUPPORTS_GETREFCOUNT:
             assert sys.getrefcount(ref) == refcount
 
@@ -299,8 +299,8 @@ class TestType:
 
         if SUPPORTS_GETREFCOUNT:
             refcount = sys.getrefcount(ref)
-        with pytest.raises(ndjson.JSONEncodeError):
-            ndjson.dumps(ref, default=default)
+        with pytest.raises(nbjson.JSONEncodeError):
+            nbjson.dumps(ref, default=default)
         if SUPPORTS_GETREFCOUNT:
             assert sys.getrefcount(ref) == refcount
 
@@ -314,8 +314,8 @@ class TestType:
 
         if SUPPORTS_GETREFCOUNT:
             refcount = sys.getrefcount(ref)
-        ndjson.dumps(
-            ref, option=ndjson.OPT_PASSTHROUGH_DATETIME, default=default
+        nbjson.dumps(
+            ref, option=nbjson.OPT_PASSTHROUGH_DATETIME, default=default
         )
         if SUPPORTS_GETREFCOUNT:
             assert sys.getrefcount(ref) == refcount
@@ -325,9 +325,9 @@ class TestType:
 
         if SUPPORTS_GETREFCOUNT:
             refcount = sys.getrefcount(ref)
-        ndjson.dumps(
+        nbjson.dumps(
             ref,
-            option=ndjson.OPT_PASSTHROUGH_DATETIME,
+            option=nbjson.OPT_PASSTHROUGH_DATETIME,
             default=str,
         )
         if SUPPORTS_GETREFCOUNT:
@@ -338,9 +338,9 @@ class TestType:
         ref = numpy.array([""] * 100)  # type: ignore
         if SUPPORTS_GETREFCOUNT:
             refcount = sys.getrefcount(ref)
-        ndjson.dumps(
+        nbjson.dumps(
             ref,
-            option=ndjson.OPT_SERIALIZE_NUMPY,
+            option=nbjson.OPT_SERIALIZE_NUMPY,
             default=lambda val: val.tolist(),
         )
         if SUPPORTS_GETREFCOUNT:
@@ -356,4 +356,4 @@ class TestType:
                 return list(obj)
             raise TypeError
 
-        assert ndjson.dumps({1, 2}, default=default) == b"[1,2]"
+        assert nbjson.dumps({1, 2}, default=default) == b"[1,2]"

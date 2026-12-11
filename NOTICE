@@ -1,15 +1,15 @@
-ndjson
+nbjson
 ======
 
-ndjson is a C++ re-implementation of orjson's Python API and behaviour.
+nbjson is a C++ re-implementation of orjson's Python API and behaviour.
 
 - orjson — Copyright ijl and contributors. Licensed under Apache-2.0 OR
   MIT (code) and MPL-2.0. https://github.com/ijl/orjson
-  ndjson's serializer/deserializer logic, error messages and the test
+  nbjson's serializer/deserializer logic, error messages and the test
   suite in tests/ are ported from orjson 3.13.0.
 - meteorjson — Trail of Bits' maintained fork of orjson.
   https://github.com/trailofbits/meteorjson
-  ndjson includes the security fixes of meteorjson 3.13.0, and its
+  nbjson includes the security fixes of meteorjson 3.13.0, and its
   regression tests (tests/test_issue*.py, tests/test_numpy_*.py).
 - yyjson — Copyright (c) 2020 YaoYuan, MIT. Vendored unmodified in
   vendor/yyjson (version in vendor/yyjson/VERSION).

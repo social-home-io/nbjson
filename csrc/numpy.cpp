@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
-// numpy support for ndjson.dumps — port of orjson/meteorjson serialize/numpy.
+// numpy support for nbjson.dumps — port of orjson/meteorjson serialize/numpy.
 // numpy is never linked: arrays are read through the array interface
 // (__array_struct__) and scalars through their fixed C layout.
 #include "numpy.hpp"
 
 #include <string>
 
-namespace ndjson::numpy {
+namespace nbjson::numpy {
 
 namespace {
 
@@ -577,4 +577,4 @@ Status write_array(BytesWriter &w, PyObject *op, Opt opts,
     return st;
 }
 
-}  // namespace ndjson::numpy
+}  // namespace nbjson::numpy

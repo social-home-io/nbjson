@@ -7,7 +7,7 @@ import sys
 def test_released_memoryview_is_rejected():
     code = """
 import mmap
-import ndjson
+import nbjson
 
 mapping = mmap.mmap(-1, mmap.PAGESIZE)
 mapping[:3] = b'[1]'
@@ -15,8 +15,8 @@ view = memoryview(mapping)[:3]
 view.release()
 mapping.close()
 try:
-    ndjson.loads(view)
-except ndjson.JSONDecodeError:
+    nbjson.loads(view)
+except nbjson.JSONDecodeError:
     pass
 else:
     raise AssertionError('released memoryview accepted')

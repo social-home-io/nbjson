@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Fast, correct JSON library compatible with orjson, written in C++."""
 
-from ._ndjson import (
+from ._nbjson import (
     OPT_APPEND_NEWLINE,
     OPT_INDENT_2,
     OPT_NAIVE_UTC,

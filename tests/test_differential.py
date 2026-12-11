@@ -7,7 +7,7 @@ import struct
 
 import pytest
 
-import ndjson
+import nbjson
 
 ref = None
 for _name in ("meteorjson", "orjson"):
@@ -21,10 +21,10 @@ pytestmark = pytest.mark.skipif(ref is None, reason="needs orjson or meteorjson"
 
 OPTS = [
     0,
-    ndjson.OPT_INDENT_2,
-    ndjson.OPT_SORT_KEYS,
-    ndjson.OPT_NON_STR_KEYS,
-    ndjson.OPT_INDENT_2 | ndjson.OPT_SORT_KEYS | ndjson.OPT_APPEND_NEWLINE,
+    nbjson.OPT_INDENT_2,
+    nbjson.OPT_SORT_KEYS,
+    nbjson.OPT_NON_STR_KEYS,
+    nbjson.OPT_INDENT_2 | nbjson.OPT_SORT_KEYS | nbjson.OPT_APPEND_NEWLINE,
 ]
 
 
@@ -66,7 +66,7 @@ def test_dumps_matches_reference(seed):
     for _ in range(200):
         value = rand_value(rng)
         for opt in OPTS:
-            assert ndjson.dumps(value, option=opt) == ref.dumps(value, option=opt)
+            assert nbjson.dumps(value, option=opt) == ref.dumps(value, option=opt)
 
 
 @pytest.mark.parametrize("seed", range(20))
@@ -74,7 +74,7 @@ def test_floats_match_reference(seed):
     rng = random.Random(seed)
     for _ in range(5000):
         f = rand_float(rng)
-        assert ndjson.dumps(f) == ref.dumps(f), repr(f)
+        assert nbjson.dumps(f) == ref.dumps(f), repr(f)
 
 
 @pytest.mark.parametrize("seed", range(20))
@@ -82,7 +82,7 @@ def test_loads_matches_reference(seed):
     rng = random.Random(seed)
     for _ in range(200):
         doc = ref.dumps(rand_value(rng))
-        assert ndjson.loads(doc) == ref.loads(doc)
+        assert nbjson.loads(doc) == ref.loads(doc)
         # truncated / corrupted input raises the same way
         cut = doc[: rng.randint(0, len(doc))]
         mutated = bytearray(doc)
@@ -94,8 +94,8 @@ def test_loads_matches_reference(seed):
             except ref.JSONDecodeError as exc:
                 expected = ("err", exc.msg, exc.pos)
             try:
-                got = ("ok", ndjson.loads(bad))
-            except ndjson.JSONDecodeError as exc:
+                got = ("ok", nbjson.loads(bad))
+            except nbjson.JSONDecodeError as exc:
                 got = ("err", exc.msg, exc.pos)
             if expected[0] == "ok" and got[0] == "ok":
                 a, b = expected[1], got[1]
@@ -112,16 +112,16 @@ ESCAPED = ['"', "\\", "\n", "\x00", "\x1f", "\x7f", "é", "€", "𝄞"]
 def test_dumps_str_every_length_and_offset():
     for length in range(0, 70):
         plain = ("abcdefghij" * 7)[:length]
-        for opt in (0, ndjson.OPT_INDENT_2):
-            assert ndjson.dumps(plain, option=opt) == ref.dumps(plain, option=opt)
-            assert ndjson.dumps({plain: plain}, option=opt) == ref.dumps(
+        for opt in (0, nbjson.OPT_INDENT_2):
+            assert nbjson.dumps(plain, option=opt) == ref.dumps(plain, option=opt)
+            assert nbjson.dumps({plain: plain}, option=opt) == ref.dumps(
                 {plain: plain}, option=opt
             )
         for pos in range(length):
             for ch in ESCAPED:
                 s = plain[:pos] + ch + plain[pos + 1 :]
-                assert ndjson.dumps(s) == ref.dumps(s), repr(s)
-                assert ndjson.dumps({s: [s]}) == ref.dumps({s: [s]}), repr(s)
+                assert nbjson.dumps(s) == ref.dumps(s), repr(s)
+                assert nbjson.dumps({s: [s]}) == ref.dumps({s: [s]}), repr(s)
 
 
 @pytest.mark.parametrize("seed", range(10))
@@ -130,8 +130,8 @@ def test_dumps_long_random_strings(seed):
     alphabet = "abcdefghijklmnopqrstuvwxyz0123456789 " * 4 + '"\\\n\t\x01é€𝄞'
     for _ in range(300):
         s = "".join(rng.choice(alphabet) for _ in range(rng.randint(0, 300)))
-        assert ndjson.dumps(s) == ref.dumps(s)
-        assert ndjson.loads(ndjson.dumps(s)) == s
+        assert nbjson.dumps(s) == ref.dumps(s)
+        assert nbjson.loads(nbjson.dumps(s)) == s
 
 
 def test_dumps_int_every_digit_count():
@@ -146,8 +146,8 @@ def test_dumps_int_every_digit_count():
     for _ in range(5000):
         values.add(rng.randrange(10 ** rng.randint(1, 19)))
     for v in sorted(values):
-        assert ndjson.dumps(v) == ref.dumps(v), v
-        assert ndjson.dumps({v: v}, option=ndjson.OPT_NON_STR_KEYS) == ref.dumps(
+        assert nbjson.dumps(v) == ref.dumps(v), v
+        assert nbjson.dumps({v: v}, option=nbjson.OPT_NON_STR_KEYS) == ref.dumps(
             {v: v}, option=ref.OPT_NON_STR_KEYS
         ), v
 
@@ -167,8 +167,8 @@ def test_dumps_float_format_boundaries():
         values.append(rng.uniform(0, 2e-4))
         values.append(rng.uniform(9e15, 2e16))
     for f in values:
-        assert ndjson.dumps(f) == ref.dumps(f), repr(f)
-        assert ndjson.dumps({f: 0}, option=ndjson.OPT_NON_STR_KEYS) == ref.dumps(
+        assert nbjson.dumps(f) == ref.dumps(f), repr(f)
+        assert nbjson.dumps({f: 0}, option=nbjson.OPT_NON_STR_KEYS) == ref.dumps(
             {f: 0}, option=ref.OPT_NON_STR_KEYS
         ), repr(f)
 
@@ -193,13 +193,13 @@ def test_dumps_numpy_floats_match_reference():
                  numpy.nextafter(arr[-2200:], dtype(-numpy.inf))]
             )
         for a in (arr, near, arr.reshape(2, -1)):
-            for opt in (0, ndjson.OPT_INDENT_2):
-                assert ndjson.dumps(
-                    a, option=opt | ndjson.OPT_SERIALIZE_NUMPY
+            for opt in (0, nbjson.OPT_INDENT_2):
+                assert nbjson.dumps(
+                    a, option=opt | nbjson.OPT_SERIALIZE_NUMPY
                 ) == ref.dumps(a, option=opt | ref.OPT_SERIALIZE_NUMPY)
         for x in arr[:200]:
-            assert ndjson.dumps(
-                x, option=ndjson.OPT_SERIALIZE_NUMPY
+            assert nbjson.dumps(
+                x, option=nbjson.OPT_SERIALIZE_NUMPY
             ) == ref.dumps(x, option=ref.OPT_SERIALIZE_NUMPY)
 
 
@@ -208,8 +208,8 @@ def test_dumps_output_size_around_buffer_limits():
     for size in list(range(1000, 1050)) + list(range(4040, 4110)) + [8191, 70000]:
         for value in ("x" * size, [1] * (size // 2), ["ab"] * (size // 5),
                       {"k" * size: None}, [0.5] * (size // 4)):
-            for opt in (0, ndjson.OPT_APPEND_NEWLINE, ndjson.OPT_INDENT_2):
-                assert ndjson.dumps(value, option=opt) == ref.dumps(value, option=opt)
+            for opt in (0, nbjson.OPT_APPEND_NEWLINE, nbjson.OPT_INDENT_2):
+                assert nbjson.dumps(value, option=opt) == ref.dumps(value, option=opt)
 
 
 def test_dumps_nested_empty_and_scalars_in_containers():
@@ -218,7 +218,7 @@ def test_dumps_nested_empty_and_scalars_in_containers():
               {"a": None, "b": True, "c": False, "d": 1, "e": 1.5, "f": "s"}]
     for value in values:
         for opt in OPTS:
-            assert ndjson.dumps(value, option=opt) == ref.dumps(value, option=opt)
+            assert nbjson.dumps(value, option=opt) == ref.dumps(value, option=opt)
     # the depth limit applies to empty containers too
     for depth in range(250, 258):
         for leaf in ([], {}, 1):
@@ -226,7 +226,7 @@ def test_dumps_nested_empty_and_scalars_in_containers():
             for _ in range(depth):
                 nested = [nested]
             results = []
-            for lib in (ndjson, ref):
+            for lib in (nbjson, ref):
                 try:
                     results.append(lib.dumps(nested))
                 except lib.JSONEncodeError as exc:
@@ -253,7 +253,7 @@ def test_loads_non_ascii_strings(seed):
         ]
         value = {s: [s, s[::-1]] for s in strings}
         for doc in (ref.dumps(value), __import__("json").dumps(value).encode()):
-            for got in (ndjson.loads(doc), ndjson.loads(doc.decode())):
+            for got in (nbjson.loads(doc), nbjson.loads(doc.decode())):
                 assert got == value == ref.loads(doc), doc
                 assert list(got) == list(value)
                 for key, (first, second) in got.items():
@@ -269,20 +269,20 @@ def test_loads_container_shapes():
     for width in list(range(0, 40)) + [100, 1000]:
         obj = {f"key{i}": i for i in range(width)}
         doc = ref.dumps(obj)
-        assert ndjson.loads(doc) == obj and list(ndjson.loads(doc)) == list(obj)
+        assert nbjson.loads(doc) == obj and list(nbjson.loads(doc)) == list(obj)
         # duplicate keys: the last one wins, order is that of first sight
         dup = b"{" + b",".join(
             b'"k%d":%d' % (rng.randrange(max(1, width // 2)), i) for i in range(width)
         ) + b"}"
-        assert list(ndjson.loads(dup).items()) == list(ref.loads(dup).items())
+        assert list(nbjson.loads(dup).items()) == list(ref.loads(dup).items())
         arr = [[[]] * (i % 3) for i in range(width)] + [{}] * (width % 5)
-        assert ndjson.loads(ref.dumps(arr)) == arr
+        assert nbjson.loads(ref.dumps(arr)) == arr
     for depth in (1, 31, 32, 33, 34, 100, 1000, 1023, 1024, 1025, 2000):
         for doc in (b"[" * depth + b"]" * depth,
                     b'{"a":' * depth + b"1" + b"}" * depth,
                     b'[{"a":' * depth + b"[]" + b"}]" * depth):
             results = []
-            for lib in (ndjson, ref):
+            for lib in (nbjson, ref):
                 try:
                     results.append(lib.loads(doc))
                 except lib.JSONDecodeError as exc:
@@ -307,9 +307,9 @@ def test_dumps_datetime_from_raw_state():
         values.append(datetime.date(bytes(head + rest[:1])))
         values.append(datetime.time(bytes([rng.randint(0, 23)] + rest[2:] + tail)))
     for value in values:
-        for opt in (0, ndjson.OPT_OMIT_MICROSECONDS, ndjson.OPT_NAIVE_UTC):
-            assert ndjson.dumps(value, option=opt) == ref.dumps(value, option=opt)
-            opt |= ndjson.OPT_NON_STR_KEYS
-            assert ndjson.dumps({value: 1}, option=opt) == ref.dumps(
+        for opt in (0, nbjson.OPT_OMIT_MICROSECONDS, nbjson.OPT_NAIVE_UTC):
+            assert nbjson.dumps(value, option=opt) == ref.dumps(value, option=opt)
+            opt |= nbjson.OPT_NON_STR_KEYS
+            assert nbjson.dumps({value: 1}, option=opt) == ref.dumps(
                 {value: 1}, option=opt
             )

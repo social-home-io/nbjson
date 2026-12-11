@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 # Copyright ijl (2020-2025)
 
-import ndjson
+import nbjson
 
 from .util import needs_data, read_fixture_obj
 
@@ -11,7 +11,7 @@ class TestAppendNewline:
         """
         dumps() OPT_APPEND_NEWLINE
         """
-        assert ndjson.dumps([], option=ndjson.OPT_APPEND_NEWLINE) == b"[]\n"
+        assert nbjson.dumps([], option=nbjson.OPT_APPEND_NEWLINE) == b"[]\n"
 
     @needs_data
     def test_twitter_newline(self):
@@ -20,8 +20,8 @@ class TestAppendNewline:
         """
         val = read_fixture_obj("twitter.json.xz")
         assert (
-            ndjson.loads(
-                ndjson.dumps(val, option=ndjson.OPT_APPEND_NEWLINE)
+            nbjson.loads(
+                nbjson.dumps(val, option=nbjson.OPT_APPEND_NEWLINE)
             )
             == val
         )
@@ -33,8 +33,8 @@ class TestAppendNewline:
         """
         val = read_fixture_obj("canada.json.xz")
         assert (
-            ndjson.loads(
-                ndjson.dumps(val, option=ndjson.OPT_APPEND_NEWLINE)
+            nbjson.loads(
+                nbjson.dumps(val, option=nbjson.OPT_APPEND_NEWLINE)
             )
             == val
         )
@@ -46,8 +46,8 @@ class TestAppendNewline:
         """
         val = read_fixture_obj("citm_catalog.json.xz")
         assert (
-            ndjson.loads(
-                ndjson.dumps(val, option=ndjson.OPT_APPEND_NEWLINE)
+            nbjson.loads(
+                nbjson.dumps(val, option=nbjson.OPT_APPEND_NEWLINE)
             )
             == val
         )
@@ -59,8 +59,8 @@ class TestAppendNewline:
         """
         val = read_fixture_obj("github.json.xz")
         assert (
-            ndjson.loads(
-                ndjson.dumps(val, option=ndjson.OPT_APPEND_NEWLINE)
+            nbjson.loads(
+                nbjson.dumps(val, option=nbjson.OPT_APPEND_NEWLINE)
             )
             == val
         )

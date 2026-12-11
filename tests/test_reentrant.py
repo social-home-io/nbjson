@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: (Apache-2.0 OR MIT)
 # Copyright Anders Kaseorg (2023)
 
-import ndjson
+import nbjson
 
 
 class C:
     c: "C"
 
     def __del__(self):
-        ndjson.loads('"' + "a" * 10000 + '"')
+        nbjson.loads('"' + "a" * 10000 + '"')
 
 
 def test_reentrant():
@@ -16,4 +16,4 @@ def test_reentrant():
     c.c = c
     del c
 
-    ndjson.loads("[" + "[]," * 1000 + "[]]")
+    nbjson.loads("[" + "[]," * 1000 + "[]]")

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
-// numpy support for ndjson.dumps (OPT_SERIALIZE_NUMPY).
+// numpy support for nbjson.dumps (OPT_SERIALIZE_NUMPY).
 #pragma once
 
 #include "common.hpp"
 #include "writer.hpp"
 
-namespace ndjson::numpy {
+namespace nbjson::numpy {
 
 enum class Status {
     Ok,
@@ -30,4 +30,4 @@ Status write_scalar(BytesWriter &w, PyObject *op, Opt opts,
 Status write_array(BytesWriter &w, PyObject *op, Opt opts,
                    const ArrayFormat &fmt, PyObject *&err_msg, SerError &err);
 
-}  // namespace ndjson::numpy
+}  // namespace nbjson::numpy

@@ -32,7 +32,7 @@ except ImportError:
 
 import pytest
 
-import ndjson
+import nbjson
 
 data_dir = os.path.join(os.path.dirname(__file__), "../data")
 
@@ -61,7 +61,7 @@ def read_fixture_str(filename, subdir=None):
 
 def read_fixture_obj(filename):
     if filename not in OBJ_CACHE:
-        OBJ_CACHE[filename] = ndjson.loads(read_fixture_str(filename))
+        OBJ_CACHE[filename] = nbjson.loads(read_fixture_str(filename))
     return OBJ_CACHE[filename]
 
 

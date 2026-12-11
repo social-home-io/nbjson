@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Output buffer and scalar formatting for ndjson.dumps.
+// Output buffer and scalar formatting for nbjson.dumps.
 #pragma once
 
 #include <bit>
@@ -21,7 +21,7 @@
 #define ND_SIMD_SSE2 1
 #endif
 
-namespace ndjson {
+namespace nbjson {
 
 enum class SerError {
     None = 0,
@@ -592,4 +592,4 @@ ND_INLINE bool write_escaped(W &w, const char *s, size_t n, SerError &err,
     return true;
 }
 
-}  // namespace ndjson
+}  // namespace nbjson

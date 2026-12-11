@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 # Copyright ijl (2018-2026)
 
-import ndjson
+import nbjson
 
 from .util import needs_data, read_fixture_str
 
@@ -11,11 +11,11 @@ class TestJsonChecker:
     def _run_roundtrip_json(self, filename, byte_exact=True):
         data = read_fixture_str(filename, "roundtrip")
         if byte_exact:
-            assert ndjson.dumps(ndjson.loads(data)) == data.encode("utf-8")
+            assert nbjson.dumps(nbjson.loads(data)) == data.encode("utf-8")
         else:
-            assert ndjson.loads(
-                ndjson.dumps(ndjson.loads(data))
-            ) == ndjson.loads(data)
+            assert nbjson.loads(
+                nbjson.dumps(nbjson.loads(data))
+            ) == nbjson.loads(data)
 
     def test_roundtrip001(self):
         """

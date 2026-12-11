@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Compare ndjson with orjson and meteorjson.
+"""Compare nbjson with orjson and meteorjson.
 
     python bench/bench.py [--quick]
 
@@ -20,7 +20,7 @@ import uuid
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parent.parent / "data"
-LIBS = [m for m in ("ndjson", "orjson", "meteorjson") if importlib.util.find_spec(m)]
+LIBS = [m for m in ("nbjson", "orjson", "meteorjson") if importlib.util.find_spec(m)]
 mods = {name: importlib.import_module(name) for name in LIBS}
 
 
@@ -89,7 +89,7 @@ def main():
         cases = [(n, f, max(1, k // 10)) for n, f, k in cases]
 
     header = f"{'case':32}" + "".join(f"{lib:>14}" for lib in LIBS)
-    header += "   ndjson/orjson"
+    header += "   nbjson/orjson"
     print(header)
     print("-" * len(header))
     ratios = []
@@ -101,13 +101,13 @@ def main():
             row[lib] = time_it(lambda: fn(m), number, repeat)
         line = f"{name:32}" + "".join(f"{row[lib] * 1e6:12.2f}us" for lib in LIBS)
         if "orjson" in row:
-            r = row["ndjson"] / row["orjson"]
+            r = row["nbjson"] / row["orjson"]
             ratios.append(r)
             line += f"   {r:8.2f}x"
         print(line, flush=True)
     if ratios:
         geo = statistics.geometric_mean(ratios)
-        print(f"\ngeometric mean ndjson/orjson: {geo:.2f}x (lower is faster)")
+        print(f"\ngeometric mean nbjson/orjson: {geo:.2f}x (lower is faster)")
 
 
 if __name__ == "__main__":

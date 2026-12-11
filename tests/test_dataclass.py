@@ -11,7 +11,7 @@ from typing import ClassVar, Optional
 
 import pytest
 
-import ndjson
+import nbjson
 
 
 class AnEnum(Enum):
@@ -120,7 +120,7 @@ class TestDataclass:
     def test_slotted_fresh_getter_result_stays_alive(self):
         script = """
 from dataclasses import dataclass
-import ndjson
+import nbjson
 
 @dataclass(slots=True)
 class Item:
@@ -131,7 +131,7 @@ class Item:
             return int("12345678901234567890")
         return object.__getattribute__(self, name)
 
-print(ndjson.dumps(Item()), flush=True)
+print(nbjson.dumps(Item()), flush=True)
 """
         result = subprocess.run(
             [sys.executable, "-c", script], capture_output=True, text=True, check=False
@@ -142,7 +142,7 @@ print(ndjson.dumps(Item()), flush=True)
     def test_slotted_property_error_does_not_crash(self):
         script = """
 from dataclasses import dataclass
-import ndjson
+import nbjson
 
 @dataclass(slots=True)
 class Item:
@@ -150,7 +150,7 @@ class Item:
 
 item = Item()
 Item.value = property(lambda self: (_ for _ in ()).throw(AttributeError("getter failed")))
-ndjson.dumps(item)
+nbjson.dumps(item)
 """
         result = subprocess.run(
             [sys.executable, "-c", script], capture_output=True, text=True, check=False
@@ -163,7 +163,7 @@ ndjson.dumps(item)
         dumps() dataclass
         """
         obj = Dataclass1("a", 1, None)
-        assert ndjson.dumps(obj) == b'{"name":"a","number":1,"sub":null}'
+        assert nbjson.dumps(obj) == b'{"name":"a","number":1,"sub":null}'
 
     def test_dataclass_recursive(self):
         """
@@ -171,7 +171,7 @@ ndjson.dumps(item)
         """
         obj = Dataclass1("a", 1, Dataclass1("b", 2, None))
         assert (
-            ndjson.dumps(obj)
+            nbjson.dumps(obj)
             == b'{"name":"a","number":1,"sub":{"name":"b","number":2,"sub":null}}'
         )
 
@@ -182,27 +182,27 @@ ndjson.dumps(item)
         obj1 = Dataclass1("a", 1, None)
         obj2 = Dataclass1("b", 2, obj1)
         obj1.sub = obj2
-        with pytest.raises(ndjson.JSONEncodeError):
-            ndjson.dumps(obj1)
+        with pytest.raises(nbjson.JSONEncodeError):
+            nbjson.dumps(obj1)
 
     def test_dataclass_empty(self):
         """
         dumps() no attributes
         """
-        assert ndjson.dumps(EmptyDataclass()) == b"{}"
+        assert nbjson.dumps(EmptyDataclass()) == b"{}"
 
     def test_dataclass_empty_slots(self):
         """
         dumps() no attributes slots
         """
-        assert ndjson.dumps(EmptyDataclassSlots()) == b"{}"
+        assert nbjson.dumps(EmptyDataclassSlots()) == b"{}"
 
     def test_dataclass_default_arg(self):
         """
         dumps() dataclass default arg
         """
         obj = Dataclass2()
-        assert ndjson.dumps(obj) == b'{"name":"?"}'
+        assert nbjson.dumps(obj) == b'{"name":"?"}'
 
     def test_dataclass_types(self):
         """
@@ -210,7 +210,7 @@ ndjson.dumps(item)
         """
         obj = Dataclass3("a", 1, {"a": "b"}, True, 1.1, [1, 2], (3, 4))
         assert (
-            ndjson.dumps(obj)
+            nbjson.dumps(obj)
             == b'{"a":"a","b":1,"c":{"a":"b"},"d":true,"e":1.1,"f":[1,2],"g":[3,4]}'
         )
 
@@ -219,14 +219,14 @@ ndjson.dumps(item)
         dumps() dataclass metadata
         """
         obj = Dataclass4("a", 1, 2.1)
-        assert ndjson.dumps(obj) == b'{"a":"a","b":1,"c":2.1}'
+        assert nbjson.dumps(obj) == b'{"a":"a","b":1,"c":2.1}'
 
     def test_dataclass_classvar(self):
         """
         dumps() dataclass class variable
         """
         obj = Dataclass4("a", 1)
-        assert ndjson.dumps(obj) == b'{"a":"a","b":1,"c":1.1}'
+        assert nbjson.dumps(obj) == b'{"a":"a","b":1,"c":1.1}'
 
     def test_dataclass_subclass(self):
         """
@@ -234,7 +234,7 @@ ndjson.dumps(item)
         """
         obj = Datasubclass("a", 1, None, False)
         assert (
-            ndjson.dumps(obj)
+            nbjson.dumps(obj)
             == b'{"name":"a","number":1,"sub":null,"additional":false}'
         )
 
@@ -244,7 +244,7 @@ ndjson.dumps(item)
         """
         obj = Slotsdataclass("a", 1, "c", "d")
         assert "__dict__" not in dir(obj)
-        assert ndjson.dumps(obj) == b'{"a":"a","b":1}'
+        assert nbjson.dumps(obj) == b'{"a":"a","b":1}'
 
     def test_dataclass_default(self):
         """
@@ -262,7 +262,7 @@ ndjson.dumps(item)
             AnEnum.ONE,
         )
         assert (
-            ndjson.dumps(obj, default=default)
+            nbjson.dumps(obj, default=default)
             == b'{"a":"808989c0-00d5-48a8-b5c4-c804bf9032f2","b":1}'
         )
 
@@ -272,7 +272,7 @@ ndjson.dumps(item)
         """
         obj = UnsortedDataclass(1, 2, 3, None)
         assert (
-            ndjson.dumps(obj, option=ndjson.OPT_SORT_KEYS)
+            nbjson.dumps(obj, option=nbjson.OPT_SORT_KEYS)
             == b'{"c":1,"b":2,"a":3,"d":null}'
         )
 
@@ -282,7 +282,7 @@ ndjson.dumps(item)
         """
         obj = UnsortedDataclass(1, 2, 3, {"f": 2, "e": 1})
         assert (
-            ndjson.dumps(obj, option=ndjson.OPT_SORT_KEYS)
+            nbjson.dumps(obj, option=nbjson.OPT_SORT_KEYS)
             == b'{"c":1,"b":2,"a":3,"d":{"e":1,"f":2}}'
         )
 
@@ -291,7 +291,7 @@ ndjson.dumps(item)
         dumps() does not include under attributes, InitVar, or ClassVar
         """
         obj = InitDataclass("zxc", "vbn")
-        assert ndjson.dumps(obj) == b'{"ab":"zxc vbn"}'
+        assert nbjson.dumps(obj) == b'{"ab":"zxc vbn"}'
 
     def test_dataclass_option(self):
         """
@@ -299,7 +299,7 @@ ndjson.dumps(item)
         """
         obj = Dataclass1("a", 1, None)
         assert (
-            ndjson.dumps(obj, option=ndjson.OPT_SERIALIZE_DATACLASS)
+            nbjson.dumps(obj, option=nbjson.OPT_SERIALIZE_DATACLASS)
             == b'{"name":"a","number":1,"sub":null}'
         )
 
@@ -310,12 +310,12 @@ class TestDataclassPassthrough:
         dumps() dataclass passes to default with OPT_PASSTHROUGH_DATACLASS
         """
         obj = Dataclass1("a", 1, None)
-        with pytest.raises(ndjson.JSONEncodeError):
-            ndjson.dumps(obj, option=ndjson.OPT_PASSTHROUGH_DATACLASS)
-        with pytest.raises(ndjson.JSONEncodeError):
-            ndjson.dumps(
+        with pytest.raises(nbjson.JSONEncodeError):
+            nbjson.dumps(obj, option=nbjson.OPT_PASSTHROUGH_DATACLASS)
+        with pytest.raises(nbjson.JSONEncodeError):
+            nbjson.dumps(
                 InitDataclass("zxc", "vbn"),
-                option=ndjson.OPT_PASSTHROUGH_DATACLASS,
+                option=nbjson.OPT_PASSTHROUGH_DATACLASS,
             )
 
     def test_dataclass_passthrough_default(self):
@@ -324,8 +324,8 @@ class TestDataclassPassthrough:
         """
         obj = Dataclass1("a", 1, None)
         assert (
-            ndjson.dumps(
-                obj, option=ndjson.OPT_PASSTHROUGH_DATACLASS, default=asdict
+            nbjson.dumps(
+                obj, option=nbjson.OPT_PASSTHROUGH_DATACLASS, default=asdict
             )
             == b'{"name":"a","number":1,"sub":null}'
         )
@@ -336,8 +336,8 @@ class TestDataclassPassthrough:
             raise TypeError
 
         assert (
-            ndjson.dumps(
-                obj, option=ndjson.OPT_PASSTHROUGH_DATACLASS, default=default
+            nbjson.dumps(
+                obj, option=nbjson.OPT_PASSTHROUGH_DATACLASS, default=default
             )
             == b'{"name":"a","number":1}'
         )
@@ -346,4 +346,4 @@ class TestDataclassPassthrough:
 class TestAbstractDataclass:
     def test_dataclass_abc(self):
         obj = ConcreteAbc(1.0)
-        assert ndjson.dumps(obj) == b'{"attr":1.0}'
+        assert nbjson.dumps(obj) == b'{"attr":1.0}'

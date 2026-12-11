@@ -4,7 +4,7 @@
 
 import pytest
 
-import ndjson
+import nbjson
 
 from .util import needs_data, read_fixture_str
 
@@ -13,13 +13,13 @@ PATTERN_1 = '["JSON Test Pattern pass1",{"object with 1 member":["array with 1 e
 
 @needs_data
 class TestJsonChecker:
-    def _run_fail_json(self, filename, exc=ndjson.JSONDecodeError):
+    def _run_fail_json(self, filename, exc=nbjson.JSONDecodeError):
         data = read_fixture_str(filename, "jsonchecker")
-        pytest.raises(exc, ndjson.loads, data)
+        pytest.raises(exc, nbjson.loads, data)
 
     def _run_pass_json(self, filename, match=""):
         data = read_fixture_str(filename, "jsonchecker")
-        assert ndjson.dumps(ndjson.loads(data)) == match
+        assert nbjson.dumps(nbjson.loads(data)) == match
 
     def test_fail01(self):
         """
@@ -34,7 +34,7 @@ class TestJsonChecker:
         """
         fail02.json
         """
-        self._run_fail_json("fail02.json", ndjson.JSONDecodeError)  # EOF
+        self._run_fail_json("fail02.json", nbjson.JSONDecodeError)  # EOF
 
     def test_fail03(self):
         """
@@ -217,7 +217,7 @@ class TestJsonChecker:
         """
         fail32.json
         """
-        self._run_fail_json("fail32.json", ndjson.JSONDecodeError)  # EOF
+        self._run_fail_json("fail32.json", nbjson.JSONDecodeError)  # EOF
 
     def test_fail33(self):
         """

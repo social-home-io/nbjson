@@ -5,7 +5,7 @@ import random
 
 import pytest
 
-import ndjson
+import nbjson
 
 try:
     from faker import Faker
@@ -47,5 +47,5 @@ class TestFaker:
             ]
             for _ in range(NUM_SHUFFLES):
                 random.shuffle(data)
-                output = ndjson.dumps(data)
-                assert ndjson.loads(output) == data
+                output = nbjson.dumps(data)
+                assert nbjson.loads(output) == data

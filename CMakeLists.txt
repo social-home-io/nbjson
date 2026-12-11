@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(ndjson LANGUAGES C CXX)
+project(nbjson LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -50,7 +50,7 @@ endif()
 
 # --- extension -----------------------------------------------------------------
 nanobind_add_module(
-    _ndjson
+    _nbjson
     NB_STATIC LTO
     csrc/module.cpp
     csrc/serialize.cpp
@@ -59,15 +59,15 @@ nanobind_add_module(
     csrc/fragment.cpp
     vendor/zmij/zmij.cc
 )
-target_link_libraries(_ndjson PRIVATE yyjson)
+target_link_libraries(_nbjson PRIVATE yyjson)
 # zmij (float -> shortest decimal), header-only use; see vendor/zmij/VERSION
-target_include_directories(_ndjson PRIVATE vendor/zmij)
+target_include_directories(_nbjson PRIVATE vendor/zmij)
 if(DEFINED SKBUILD_PROJECT_VERSION)
-    target_compile_definitions(_ndjson PRIVATE
-        NDJSON_VERSION="${SKBUILD_PROJECT_VERSION_FULL}")
+    target_compile_definitions(_nbjson PRIVATE
+        NBJSON_VERSION="${SKBUILD_PROJECT_VERSION_FULL}")
 endif()
 if(NOT MSVC)
-    target_compile_options(_ndjson PRIVATE -O3 -Wall -Wextra -Wno-missing-field-initializers)
+    target_compile_options(_nbjson PRIVATE -O3 -Wall -Wextra -Wno-missing-field-initializers)
 endif()
 
-install(TARGETS _ndjson LIBRARY DESTINATION ndjson)
+install(TARGETS _nbjson LIBRARY DESTINATION nbjson)

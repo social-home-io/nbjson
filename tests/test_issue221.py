@@ -3,7 +3,7 @@
 
 import pytest
 
-import ndjson
+import nbjson
 
 
 @pytest.mark.parametrize(
@@ -14,5 +14,5 @@ import ndjson
     ],
 )
 def test_invalid(val):
-    with pytest.raises(ndjson.JSONDecodeError):
-        ndjson.loads(val)
+    with pytest.raises(nbjson.JSONDecodeError):
+        nbjson.loads(val)

@@ -7,7 +7,7 @@ import uuid
 
 import pytest
 
-import ndjson
+import nbjson
 
 try:
     import pytz
@@ -27,19 +27,19 @@ class TestNonStrKeyTests:
         OPT_NON_STR_KEYS serializes duplicate keys
         """
         assert (
-            ndjson.dumps({"1": True, 1: False}, option=ndjson.OPT_NON_STR_KEYS)
+            nbjson.dumps({"1": True, 1: False}, option=nbjson.OPT_NON_STR_KEYS)
             == b'{"1":true,"1":false}'
         )
 
     def test_dict_keys_int(self):
         assert (
-            ndjson.dumps({1: True, 2: False}, option=ndjson.OPT_NON_STR_KEYS)
+            nbjson.dumps({1: True, 2: False}, option=nbjson.OPT_NON_STR_KEYS)
             == b'{"1":true,"2":false}'
         )
 
     def test_dict_keys_substr(self):
         assert (
-            ndjson.dumps({SubStr("aaa"): True}, option=ndjson.OPT_NON_STR_KEYS)
+            nbjson.dumps({SubStr("aaa"): True}, option=nbjson.OPT_NON_STR_KEYS)
             == b'{"aaa":true}'
         )
 
@@ -48,18 +48,18 @@ class TestNonStrKeyTests:
         OPT_PASSTHROUGH_SUBCLASS does not affect OPT_NON_STR_KEYS
         """
         assert (
-            ndjson.dumps(
+            nbjson.dumps(
                 {SubStr("aaa"): True},
-                option=ndjson.OPT_NON_STR_KEYS
-                | ndjson.OPT_PASSTHROUGH_SUBCLASS,
+                option=nbjson.OPT_NON_STR_KEYS
+                | nbjson.OPT_PASSTHROUGH_SUBCLASS,
             )
             == b'{"aaa":true}'
         )
 
     def test_dict_keys_substr_invalid(self):
-        with pytest.raises(ndjson.JSONEncodeError):
-            ndjson.dumps(
-                {SubStr("\ud800"): True}, option=ndjson.OPT_NON_STR_KEYS
+        with pytest.raises(nbjson.JSONEncodeError):
+            nbjson.dumps(
+                {SubStr("\ud800"): True}, option=nbjson.OPT_NON_STR_KEYS
             )
 
     def test_dict_keys_strict(self):
@@ -67,9 +67,9 @@ class TestNonStrKeyTests:
         OPT_NON_STR_KEYS does not respect OPT_STRICT_INTEGER
         """
         assert (
-            ndjson.dumps(
+            nbjson.dumps(
                 {9223372036854775807: True},
-                option=ndjson.OPT_NON_STR_KEYS | ndjson.OPT_STRICT_INTEGER,
+                option=nbjson.OPT_NON_STR_KEYS | nbjson.OPT_STRICT_INTEGER,
             )
             == b'{"9223372036854775807":true}'
         )
@@ -79,23 +79,23 @@ class TestNonStrKeyTests:
         OPT_NON_STR_KEYS has a i64 range for int, valid
         """
         assert (
-            ndjson.dumps(
+            nbjson.dumps(
                 {9223372036854775807: True},
-                option=ndjson.OPT_NON_STR_KEYS | ndjson.OPT_STRICT_INTEGER,
+                option=nbjson.OPT_NON_STR_KEYS | nbjson.OPT_STRICT_INTEGER,
             )
             == b'{"9223372036854775807":true}'
         )
         assert (
-            ndjson.dumps(
+            nbjson.dumps(
                 {-9223372036854775807: True},
-                option=ndjson.OPT_NON_STR_KEYS | ndjson.OPT_STRICT_INTEGER,
+                option=nbjson.OPT_NON_STR_KEYS | nbjson.OPT_STRICT_INTEGER,
             )
             == b'{"-9223372036854775807":true}'
         )
         assert (
-            ndjson.dumps(
+            nbjson.dumps(
                 {9223372036854775809: True},
-                option=ndjson.OPT_NON_STR_KEYS | ndjson.OPT_STRICT_INTEGER,
+                option=nbjson.OPT_NON_STR_KEYS | nbjson.OPT_STRICT_INTEGER,
             )
             == b'{"9223372036854775809":true}'
         )
@@ -105,16 +105,16 @@ class TestNonStrKeyTests:
         OPT_NON_STR_KEYS has a u64 range for int, valid
         """
         assert (
-            ndjson.dumps(
+            nbjson.dumps(
                 {0: True},
-                option=ndjson.OPT_NON_STR_KEYS | ndjson.OPT_STRICT_INTEGER,
+                option=nbjson.OPT_NON_STR_KEYS | nbjson.OPT_STRICT_INTEGER,
             )
             == b'{"0":true}'
         )
         assert (
-            ndjson.dumps(
+            nbjson.dumps(
                 {18446744073709551615: True},
-                option=ndjson.OPT_NON_STR_KEYS | ndjson.OPT_STRICT_INTEGER,
+                option=nbjson.OPT_NON_STR_KEYS | nbjson.OPT_STRICT_INTEGER,
             )
             == b'{"18446744073709551615":true}'
         )
@@ -123,68 +123,68 @@ class TestNonStrKeyTests:
         """
         OPT_NON_STR_KEYS has a range of i64::MIN to u64::MAX
         """
-        with pytest.raises(ndjson.JSONEncodeError):
-            ndjson.dumps(
-                {-9223372036854775809: True}, option=ndjson.OPT_NON_STR_KEYS
+        with pytest.raises(nbjson.JSONEncodeError):
+            nbjson.dumps(
+                {-9223372036854775809: True}, option=nbjson.OPT_NON_STR_KEYS
             )
-        with pytest.raises(ndjson.JSONEncodeError):
-            ndjson.dumps(
-                {18446744073709551616: True}, option=ndjson.OPT_NON_STR_KEYS
+        with pytest.raises(nbjson.JSONEncodeError):
+            nbjson.dumps(
+                {18446744073709551616: True}, option=nbjson.OPT_NON_STR_KEYS
             )
 
     def test_dict_keys_float(self):
         assert (
-            ndjson.dumps(
-                {1.1: True, 2.2: False}, option=ndjson.OPT_NON_STR_KEYS
+            nbjson.dumps(
+                {1.1: True, 2.2: False}, option=nbjson.OPT_NON_STR_KEYS
             )
             == b'{"1.1":true,"2.2":false}'
         )
 
     def test_dict_keys_inf(self):
         assert (
-            ndjson.dumps(
-                {float("Infinity"): True}, option=ndjson.OPT_NON_STR_KEYS
+            nbjson.dumps(
+                {float("Infinity"): True}, option=nbjson.OPT_NON_STR_KEYS
             )
             == b'{"null":true}'
         )
         assert (
-            ndjson.dumps(
-                {float("-Infinity"): True}, option=ndjson.OPT_NON_STR_KEYS
+            nbjson.dumps(
+                {float("-Infinity"): True}, option=nbjson.OPT_NON_STR_KEYS
             )
             == b'{"null":true}'
         )
 
     def test_dict_keys_nan(self):
         assert (
-            ndjson.dumps({float("NaN"): True}, option=ndjson.OPT_NON_STR_KEYS)
+            nbjson.dumps({float("NaN"): True}, option=nbjson.OPT_NON_STR_KEYS)
             == b'{"null":true}'
         )
 
     def test_dict_keys_bool(self):
         assert (
-            ndjson.dumps(
-                {True: True, False: False}, option=ndjson.OPT_NON_STR_KEYS
+            nbjson.dumps(
+                {True: True, False: False}, option=nbjson.OPT_NON_STR_KEYS
             )
             == b'{"true":true,"false":false}'
         )
 
     def test_dict_keys_datetime(self):
         assert (
-            ndjson.dumps(
+            nbjson.dumps(
                 {datetime.datetime(2000, 1, 1, 2, 3, 4, 123): True},
-                option=ndjson.OPT_NON_STR_KEYS,
+                option=nbjson.OPT_NON_STR_KEYS,
             )
             == b'{"2000-01-01T02:03:04.000123":true}'
         )
 
     def test_dict_keys_datetime_opt(self):
         assert (
-            ndjson.dumps(
+            nbjson.dumps(
                 {datetime.datetime(2000, 1, 1, 2, 3, 4, 123): True},
-                option=ndjson.OPT_NON_STR_KEYS
-                | ndjson.OPT_OMIT_MICROSECONDS
-                | ndjson.OPT_NAIVE_UTC
-                | ndjson.OPT_UTC_Z,
+                option=nbjson.OPT_NON_STR_KEYS
+                | nbjson.OPT_OMIT_MICROSECONDS
+                | nbjson.OPT_NAIVE_UTC
+                | nbjson.OPT_UTC_Z,
             )
             == b'{"2000-01-01T02:03:04Z":true}'
         )
@@ -194,10 +194,10 @@ class TestNonStrKeyTests:
         OPT_PASSTHROUGH_DATETIME does not affect OPT_NON_STR_KEYS
         """
         assert (
-            ndjson.dumps(
+            nbjson.dumps(
                 {datetime.datetime(2000, 1, 1, 2, 3, 4, 123): True},
-                option=ndjson.OPT_NON_STR_KEYS
-                | ndjson.OPT_PASSTHROUGH_DATETIME,
+                option=nbjson.OPT_NON_STR_KEYS
+                | nbjson.OPT_PASSTHROUGH_DATETIME,
             )
             == b'{"2000-01-01T02:03:04.000123":true}'
         )
@@ -207,40 +207,40 @@ class TestNonStrKeyTests:
         OPT_NON_STR_KEYS always serializes UUID as keys
         """
         assert (
-            ndjson.dumps(
+            nbjson.dumps(
                 {uuid.UUID("7202d115-7ff3-4c81-a7c1-2a1f067b1ece"): True},
-                option=ndjson.OPT_NON_STR_KEYS,
+                option=nbjson.OPT_NON_STR_KEYS,
             )
             == b'{"7202d115-7ff3-4c81-a7c1-2a1f067b1ece":true}'
         )
 
     def test_dict_keys_date(self):
         assert (
-            ndjson.dumps(
+            nbjson.dumps(
                 {datetime.date(1970, 1, 1): True},
-                option=ndjson.OPT_NON_STR_KEYS,
+                option=nbjson.OPT_NON_STR_KEYS,
             )
             == b'{"1970-01-01":true}'
         )
 
     def test_dict_keys_time(self):
         assert (
-            ndjson.dumps(
+            nbjson.dumps(
                 {datetime.time(12, 15, 59, 111): True},
-                option=ndjson.OPT_NON_STR_KEYS,
+                option=nbjson.OPT_NON_STR_KEYS,
             )
             == b'{"12:15:59.000111":true}'
         )
 
     def test_dict_non_str_and_sort_keys(self):
         assert (
-            ndjson.dumps(
+            nbjson.dumps(
                 {
                     "other": 1,
                     datetime.date(1970, 1, 5): 2,
                     datetime.date(1970, 1, 3): 3,
                 },
-                option=ndjson.OPT_NON_STR_KEYS | ndjson.OPT_SORT_KEYS,
+                option=nbjson.OPT_NON_STR_KEYS | nbjson.OPT_SORT_KEYS,
             )
             == b'{"1970-01-03":3,"1970-01-05":2,"other":1}'
         )
@@ -251,12 +251,12 @@ class TestNonStrKeyTests:
         OPT_NON_STR_KEYS propagates errors in types
         """
         val = datetime.time(12, 15, 59, 111, tzinfo=pytz.timezone("Asia/Shanghai"))
-        with pytest.raises(ndjson.JSONEncodeError):
-            ndjson.dumps({val: True}, option=ndjson.OPT_NON_STR_KEYS)
+        with pytest.raises(nbjson.JSONEncodeError):
+            nbjson.dumps({val: True}, option=nbjson.OPT_NON_STR_KEYS)
 
     def test_dict_keys_str(self):
         assert (
-            ndjson.dumps({"1": True}, option=ndjson.OPT_NON_STR_KEYS)
+            nbjson.dumps({"1": True}, option=nbjson.OPT_NON_STR_KEYS)
             == b'{"1":true}'
         )
 
@@ -265,8 +265,8 @@ class TestNonStrKeyTests:
             a: str
 
         val = Obj()
-        with pytest.raises(ndjson.JSONEncodeError):
-            ndjson.dumps({val: True}, option=ndjson.OPT_NON_STR_KEYS)
+        with pytest.raises(nbjson.JSONEncodeError):
+            nbjson.dumps({val: True}, option=nbjson.OPT_NON_STR_KEYS)
 
     @pytest.mark.skipif(numpy is None, reason="numpy is not installed")
     def test_dict_keys_array(self):
@@ -290,8 +290,8 @@ class TestNonStrKeyTests:
                 return 1
 
         obj = {Dataclass("a"): True}
-        with pytest.raises(ndjson.JSONEncodeError):
-            ndjson.dumps(obj, option=ndjson.OPT_NON_STR_KEYS)
+        with pytest.raises(nbjson.JSONEncodeError):
+            nbjson.dumps(obj, option=nbjson.OPT_NON_STR_KEYS)
 
     def test_dict_keys_list(self):
         with pytest.raises(TypeError):
@@ -303,12 +303,12 @@ class TestNonStrKeyTests:
 
     def test_dict_keys_tuple(self):
         obj = {(): True}
-        with pytest.raises(ndjson.JSONEncodeError):
-            ndjson.dumps(obj, option=ndjson.OPT_NON_STR_KEYS)
+        with pytest.raises(nbjson.JSONEncodeError):
+            nbjson.dumps(obj, option=nbjson.OPT_NON_STR_KEYS)
 
     def test_dict_keys_unknown(self):
-        with pytest.raises(ndjson.JSONEncodeError):
-            ndjson.dumps({frozenset(): True}, option=ndjson.OPT_NON_STR_KEYS)
+        with pytest.raises(nbjson.JSONEncodeError):
+            nbjson.dumps({frozenset(): True}, option=nbjson.OPT_NON_STR_KEYS)
 
     def test_dict_keys_no_str_call(self):
         class Obj:
@@ -318,5 +318,5 @@ class TestNonStrKeyTests:
                 return "Obj"
 
         val = Obj()
-        with pytest.raises(ndjson.JSONEncodeError):
-            ndjson.dumps({val: True}, option=ndjson.OPT_NON_STR_KEYS)
+        with pytest.raises(nbjson.JSONEncodeError):
+            nbjson.dumps({val: True}, option=nbjson.OPT_NON_STR_KEYS)

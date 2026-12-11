@@ -3,7 +3,7 @@
 
 import pytest
 
-import ndjson
+import nbjson
 
 from .util import needs_data, read_fixture_bytes
 
@@ -16,12 +16,12 @@ def _read_file(filename):
 class TestJSONTestSuiteTransform:
     def _pass_transform(self, filename, reference=None):
         data = _read_file(filename)
-        assert ndjson.dumps(ndjson.loads(data)) == (reference or data)
+        assert nbjson.dumps(nbjson.loads(data)) == (reference or data)
 
     def _fail_transform(self, filename):
         data = _read_file(filename)
-        with pytest.raises(ndjson.JSONDecodeError):
-            ndjson.loads(data)
+        with pytest.raises(nbjson.JSONDecodeError):
+            nbjson.loads(data)
 
     def test_number_1(self):
         """
@@ -46,7 +46,7 @@ class TestJSONTestSuiteTransform:
         number_10000000000000000999.json
         """
         # cannot serialize due to range
-        assert ndjson.loads(_read_file("number_10000000000000000999.json")) == [
+        assert nbjson.loads(_read_file("number_10000000000000000999.json")) == [
             10000000000000000999,
         ]
 

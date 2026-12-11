@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// ndjson — a C++ port of orjson / meteorjson.
+// nbjson — a C++ port of orjson / meteorjson.
 // Behaviour follows orjson (Copyright ijl) and the meteorjson fork
 // (Trail of Bits); see NOTICE.
 #pragma once
@@ -26,7 +26,7 @@
 #define ND_COLD __declspec(noinline)
 #endif
 
-namespace ndjson {
+namespace nbjson {
 
 using Opt = uint32_t;
 
@@ -133,4 +133,4 @@ ND_INLINE bool type_dict_contains(PyTypeObject *tp, PyObject *key) {
     return r == 1;
 }
 
-}  // namespace ndjson
+}  // namespace nbjson

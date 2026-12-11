@@ -4,7 +4,7 @@
 import datetime
 import json
 
-import ndjson
+import nbjson
 
 from .util import needs_data, read_fixture_obj
 
@@ -16,7 +16,7 @@ class TestIndentedOutput:
         OPT_INDENT_2 is equivalent to indent=2
         """
         obj = {"a": "b", "c": {"d": True}, "e": [1, 2]}
-        assert ndjson.dumps(obj, option=ndjson.OPT_INDENT_2) == json.dumps(
+        assert nbjson.dumps(obj, option=nbjson.OPT_INDENT_2) == json.dumps(
             obj,
             indent=2,
         ).encode("utf-8")
@@ -24,8 +24,8 @@ class TestIndentedOutput:
     def test_sort(self):
         obj = {"b": 1, "a": 2}
         assert (
-            ndjson.dumps(
-                obj, option=ndjson.OPT_INDENT_2 | ndjson.OPT_SORT_KEYS
+            nbjson.dumps(
+                obj, option=nbjson.OPT_INDENT_2 | nbjson.OPT_SORT_KEYS
             )
             == b'{\n  "a": 2,\n  "b": 1\n}'
         )
@@ -33,8 +33,8 @@ class TestIndentedOutput:
     def test_non_str(self):
         obj = {1: 1, "a": 2}
         assert (
-            ndjson.dumps(
-                obj, option=ndjson.OPT_INDENT_2 | ndjson.OPT_NON_STR_KEYS
+            nbjson.dumps(
+                obj, option=nbjson.OPT_INDENT_2 | nbjson.OPT_NON_STR_KEYS
             )
             == b'{\n  "1": 1,\n  "a": 2\n}'
         )
@@ -46,12 +46,12 @@ class TestIndentedOutput:
             "a": datetime.datetime(1970, 1, 1),
         }
         assert (
-            ndjson.dumps(
+            nbjson.dumps(
                 obj,
-                option=ndjson.OPT_INDENT_2
-                | ndjson.OPT_SORT_KEYS
-                | ndjson.OPT_NON_STR_KEYS
-                | ndjson.OPT_NAIVE_UTC,
+                option=nbjson.OPT_INDENT_2
+                | nbjson.OPT_SORT_KEYS
+                | nbjson.OPT_NON_STR_KEYS
+                | nbjson.OPT_NAIVE_UTC,
             )
             == b'{\n  "1": 1,\n  "a": "1970-01-01T00:00:00+00:00",\n  "b": true\n}'
         )
@@ -59,18 +59,18 @@ class TestIndentedOutput:
     def test_empty(self):
         obj = [{}, [[[]]], {"key": []}]
         ref = b'[\n  {},\n  [\n    [\n      []\n    ]\n  ],\n  {\n    "key": []\n  }\n]'
-        assert ndjson.dumps(obj, option=ndjson.OPT_INDENT_2) == ref
+        assert nbjson.dumps(obj, option=nbjson.OPT_INDENT_2) == ref
 
     def test_list_max(self):
         fixture = b"".join(
             (b"".join(b"[" for _ in range(254)), b"".join(b"]" for _ in range(254))),
         )
-        obj = ndjson.loads(fixture)
-        serialized = ndjson.dumps(
+        obj = nbjson.loads(fixture)
+        serialized = nbjson.dumps(
             obj,
-            option=ndjson.OPT_INDENT_2,
+            option=nbjson.OPT_INDENT_2,
         )
-        assert ndjson.loads(serialized) == obj
+        assert nbjson.loads(serialized) == obj
 
     def test_dict_max(self):
         fixture = {"key": None}
@@ -79,18 +79,18 @@ class TestIndentedOutput:
             target["key"] = {"key": None}  # type:ignore
             target = target["key"]  # type: ignore
 
-        serialized = ndjson.dumps(
+        serialized = nbjson.dumps(
             fixture,
-            option=ndjson.OPT_INDENT_2,
+            option=nbjson.OPT_INDENT_2,
         )
-        assert ndjson.loads(serialized) == fixture
+        assert nbjson.loads(serialized) == fixture
 
     def test_twitter_pretty(self):
         """
         twitter.json pretty
         """
         obj = read_fixture_obj("twitter.json.xz")
-        assert ndjson.dumps(obj, option=ndjson.OPT_INDENT_2) == json.dumps(
+        assert nbjson.dumps(obj, option=nbjson.OPT_INDENT_2) == json.dumps(
             obj,
             indent=2,
             ensure_ascii=False,
@@ -101,7 +101,7 @@ class TestIndentedOutput:
         github.json pretty
         """
         obj = read_fixture_obj("github.json.xz")
-        assert ndjson.dumps(obj, option=ndjson.OPT_INDENT_2) == json.dumps(
+        assert nbjson.dumps(obj, option=nbjson.OPT_INDENT_2) == json.dumps(
             obj,
             indent=2,
             ensure_ascii=False,
@@ -112,7 +112,7 @@ class TestIndentedOutput:
         canada.json pretty
         """
         obj = read_fixture_obj("canada.json.xz")
-        assert ndjson.dumps(obj, option=ndjson.OPT_INDENT_2) == json.dumps(
+        assert nbjson.dumps(obj, option=nbjson.OPT_INDENT_2) == json.dumps(
             obj,
             indent=2,
             ensure_ascii=False,
@@ -123,7 +123,7 @@ class TestIndentedOutput:
         citm_catalog.json pretty
         """
         obj = read_fixture_obj("citm_catalog.json.xz")
-        assert ndjson.dumps(obj, option=ndjson.OPT_INDENT_2) == json.dumps(
+        assert nbjson.dumps(obj, option=nbjson.OPT_INDENT_2) == json.dumps(
             obj,
             indent=2,
             ensure_ascii=False,

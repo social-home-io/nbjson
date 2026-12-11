@@ -20,7 +20,7 @@ except ImportError:
 
 import pytest
 
-import ndjson
+import nbjson
 
 from .util import IS_FREETHREADING
 
@@ -74,11 +74,11 @@ class TestMemory:
         """
         proc = psutil.Process()
         gc.collect()
-        val = ndjson.loads(FIXTURE)
+        val = nbjson.loads(FIXTURE)
         assert val
         mem = proc.memory_info().rss
         for _ in range(10000):
-            val = ndjson.loads(FIXTURE)
+            val = nbjson.loads(FIXTURE)
             assert val
         gc.collect()
         assert proc.memory_info().rss <= mem + MAX_INCREASE
@@ -92,11 +92,11 @@ class TestMemory:
         proc = psutil.Process()
         gc.collect()
         fixture = FIXTURE.encode("utf-8")
-        val = ndjson.loads(fixture)
+        val = nbjson.loads(fixture)
         assert val
         mem = proc.memory_info().rss
         for _ in range(10000):
-            val = ndjson.loads(memoryview(fixture))
+            val = nbjson.loads(memoryview(fixture))
             assert val
         gc.collect()
         assert proc.memory_info().rss <= mem + MAX_INCREASE
@@ -108,12 +108,12 @@ class TestMemory:
         """
         proc = psutil.Process()
         gc.collect()
-        fixture = ndjson.loads(FIXTURE)
-        val = ndjson.dumps(fixture)
+        fixture = nbjson.loads(FIXTURE)
+        val = nbjson.dumps(fixture)
         assert val
         mem = proc.memory_info().rss
         for _ in range(10000):
-            val = ndjson.dumps(fixture)
+            val = nbjson.dumps(fixture)
             assert val
         gc.collect()
         assert proc.memory_info().rss <= mem + MAX_INCREASE
@@ -131,8 +131,8 @@ class TestMemory:
         i = 0
         for _ in range(n):
             try:
-                ndjson.loads("")
-            except ndjson.JSONDecodeError:
+                nbjson.loads("")
+            except nbjson.JSONDecodeError:
                 i += 1
         assert n == i
         assert proc.memory_info().rss <= mem + MAX_INCREASE
@@ -151,8 +151,8 @@ class TestMemory:
         i = 0
         for _ in range(n):
             try:
-                ndjson.dumps(data)
-            except ndjson.JSONEncodeError:
+                nbjson.dumps(data)
+            except nbjson.JSONEncodeError:
                 i += 1
         assert n == i
         assert proc.memory_info().rss <= mem + MAX_INCREASE
@@ -165,7 +165,7 @@ class TestMemory:
         """
         proc = psutil.Process()
         gc.collect()
-        fixture = ndjson.loads(FIXTURE)
+        fixture = nbjson.loads(FIXTURE)
 
         class Custom:
             def __init__(self, name):
@@ -174,11 +174,11 @@ class TestMemory:
             def __str__(self):
                 return f"{self.__class__.__name__}({self.name})"
 
-        fixture["custom"] = Custom("ndjson")
-        val = ndjson.dumps(fixture, default=default)
+        fixture["custom"] = Custom("nbjson")
+        val = nbjson.dumps(fixture, default=default)
         mem = proc.memory_info().rss
         for _ in range(10000):
-            val = ndjson.dumps(fixture, default=default)
+            val = nbjson.dumps(fixture, default=default)
             assert val
         gc.collect()
         assert proc.memory_info().rss <= mem + MAX_INCREASE
@@ -190,11 +190,11 @@ class TestMemory:
         """
         proc = psutil.Process()
         gc.collect()
-        val = ndjson.dumps(DATACLASS_FIXTURE)
+        val = nbjson.dumps(DATACLASS_FIXTURE)
         assert val
         mem = proc.memory_info().rss
         for _ in range(100):
-            val = ndjson.dumps(DATACLASS_FIXTURE)
+            val = nbjson.dumps(DATACLASS_FIXTURE)
             assert val
         assert val
         gc.collect()
@@ -211,11 +211,11 @@ class TestMemory:
         proc = psutil.Process()
         gc.collect()
         dt = datetime.datetime.now()
-        val = ndjson.dumps(pytz.UTC.localize(dt))
+        val = nbjson.dumps(pytz.UTC.localize(dt))
         assert val
         mem = proc.memory_info().rss
         for _ in range(50000):
-            val = ndjson.dumps(pytz.UTC.localize(dt))
+            val = nbjson.dumps(pytz.UTC.localize(dt))
             assert val
         assert val
         gc.collect()
@@ -230,12 +230,12 @@ class TestMemory:
         gc.collect()
         fixture = {f"key_{idx}": "value" for idx in range(1024)}
         assert len(fixture) == 1024
-        val = ndjson.dumps(fixture)
-        loaded = ndjson.loads(val)
+        val = nbjson.dumps(fixture)
+        loaded = nbjson.loads(val)
         assert loaded
         mem = proc.memory_info().rss
         for _ in range(100):
-            loaded = ndjson.loads(val)
+            loaded = nbjson.loads(val)
             assert loaded
         gc.collect()
         assert proc.memory_info().rss <= mem + MAX_INCREASE
@@ -249,11 +249,11 @@ class TestMemory:
         proc = psutil.Process()
         gc.collect()
         fixture = numpy.random.rand(4, 4, 4)  # type: ignore
-        val = ndjson.dumps(fixture, option=ndjson.OPT_SERIALIZE_NUMPY)
+        val = nbjson.dumps(fixture, option=nbjson.OPT_SERIALIZE_NUMPY)
         assert val
         mem = proc.memory_info().rss
         for _ in range(100):
-            val = ndjson.dumps(fixture, option=ndjson.OPT_SERIALIZE_NUMPY)
+            val = nbjson.dumps(fixture, option=nbjson.OPT_SERIALIZE_NUMPY)
             assert val
         assert val
         gc.collect()
@@ -269,11 +269,11 @@ class TestMemory:
         gc.collect()
         numpy.random.rand(4, 4, 4)  # type: ignore
         df = pandas.Series(numpy.random.rand(4, 4, 4).tolist())  # type: ignore
-        val = df.map(ndjson.dumps)
+        val = df.map(nbjson.dumps)
         assert not val.empty
         mem = proc.memory_info().rss
         for _ in range(100):
-            val = df.map(ndjson.dumps)
+            val = df.map(nbjson.dumps)
             assert not val.empty
         gc.collect()
         assert proc.memory_info().rss <= mem + MAX_INCREASE
@@ -285,9 +285,9 @@ class TestMemory:
         """
         proc = psutil.Process()
         gc.collect()
-        ndjson.dumps(ndjson.Fragment(str(0)))
+        nbjson.dumps(nbjson.Fragment(str(0)))
         mem = proc.memory_info().rss
         for i in range(10000):
-            ndjson.dumps(ndjson.Fragment(str(i)))
+            nbjson.dumps(nbjson.Fragment(str(i)))
         gc.collect()
         assert proc.memory_info().rss <= mem + MAX_INCREASE

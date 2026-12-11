@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// ndjson.loads — parses with upstream yyjson, then builds Python objects
+// nbjson.loads — parses with upstream yyjson, then builds Python objects
 // iteratively (meteorjson: deeply nested input must not overflow the stack).
 #include <new>
 #include <vector>
@@ -7,7 +7,7 @@
 #include "common.hpp"
 #include "yyjson.h"
 
-namespace ndjson {
+namespace nbjson {
 
 namespace {
 
@@ -581,4 +581,4 @@ PyObject *loads(PyObject *, PyObject *obj) {
     return result;
 }
 
-}  // namespace ndjson
+}  // namespace nbjson

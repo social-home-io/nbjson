@@ -3,7 +3,7 @@
 
 import pytest
 
-import ndjson
+import nbjson
 
 from .util import (
     SUPPORTS_BYTEARRAY,
@@ -15,32 +15,32 @@ from .util import (
 
 @needs_data
 class TestJSONTestSuiteParsing:
-    def _run_fail_json(self, filename, exc=ndjson.JSONDecodeError):
+    def _run_fail_json(self, filename, exc=nbjson.JSONDecodeError):
         data = read_fixture_bytes(filename, "parsing")
         with pytest.raises(exc):
-            ndjson.loads(data)
+            nbjson.loads(data)
         if SUPPORTS_BYTEARRAY:
             with pytest.raises(exc):
-                ndjson.loads(bytearray(data))
+                nbjson.loads(bytearray(data))
         if SUPPORTS_MEMORYVIEW:
             with pytest.raises(exc):
-                ndjson.loads(memoryview(data))
+                nbjson.loads(memoryview(data))
         try:
             decoded = data.decode("utf-8")
         except UnicodeDecodeError:
             pass
         else:
             with pytest.raises(exc):
-                ndjson.loads(decoded)
+                nbjson.loads(decoded)
 
     def _run_pass_json(self, filename, match=""):
         data = read_fixture_bytes(filename, "parsing")
-        ndjson.loads(data)
+        nbjson.loads(data)
         if SUPPORTS_BYTEARRAY:
-            ndjson.loads(bytearray(data))
+            nbjson.loads(bytearray(data))
         if SUPPORTS_MEMORYVIEW:
-            ndjson.loads(memoryview(data))
-        ndjson.loads(data.decode("utf-8"))
+            nbjson.loads(memoryview(data))
+        nbjson.loads(data.decode("utf-8"))
 
     def test_y_array_arraysWithSpace(self):
         """

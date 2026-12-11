@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
-// ndjson.Fragment: pre-serialized JSON inserted verbatim by dumps().
+// nbjson.Fragment: pre-serialized JSON inserted verbatim by dumps().
 #include <structmember.h>
 
 #include "common.hpp"
 
-namespace ndjson {
+namespace nbjson {
 
 namespace {
 
@@ -15,7 +15,7 @@ struct Fragment {
 PyObject *fragment_new(PyTypeObject *type, PyObject *args, PyObject *kwds) {
     if (PyTuple_GET_SIZE(args) != 1 || (kwds != nullptr && PyDict_GET_SIZE(kwds) != 0)) {
         PyErr_SetString(PyExc_TypeError,
-                        "ndjson.Fragment() takes exactly 1 positional argument");
+                        "nbjson.Fragment() takes exactly 1 positional argument");
         return nullptr;
     }
     auto *self = reinterpret_cast<Fragment *>(type->tp_alloc(type, 0));
@@ -45,7 +45,7 @@ PyType_Slot fragment_slots[] = {
 };
 
 PyType_Spec fragment_spec = {
-    "ndjson.Fragment",
+    "nbjson.Fragment",
     sizeof(Fragment),
     0,
     Py_TPFLAGS_DEFAULT | Py_TPFLAGS_IMMUTABLETYPE,
@@ -62,4 +62,4 @@ PyObject *fragment_contents(PyObject *fragment) {
     return reinterpret_cast<Fragment *>(fragment)->contents;
 }
 
-}  // namespace ndjson
+}  // namespace nbjson

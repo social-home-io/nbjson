@@ -3,7 +3,7 @@ requires = ["scikit-build-core>=0.10", "setuptools-scm>=8,<9", "nanobind>=2.1"]
 build-backend = "scikit_build_core.build"
 
 [project]
-name = "ndjson"
+name = "nbjson"
 dynamic = ["version"]
 description = "Fast, correct JSON library compatible with orjson, written in C++ with nanobind"
 readme = "README.md"
@@ -31,15 +31,15 @@ test = ["pytest>=8", "faker", "pytz", "python-dateutil", "numpy"]
 bench = ["orjson", "pytest-benchmark"]
 
 [project.urls]
-Homepage = "https://github.com/social-home-io/ndjson"
-Issues = "https://github.com/social-home-io/ndjson/issues"
+Homepage = "https://github.com/social-home-io/nbjson"
+Issues = "https://github.com/social-home-io/nbjson/issues"
 
 [tool.scikit-build]
 minimum-version = "0.10"
 build-dir = "build/{wheel_tag}"
 cmake.version = ">=3.24"
 ninja.make-fallback = true
-wheel.packages = ["src/ndjson"]
+wheel.packages = ["src/nbjson"]
 editable.mode = "redirect"
 editable.rebuild = true
 metadata.version.provider = "scikit_build_core.metadata.setuptools_scm"

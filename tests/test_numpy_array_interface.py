@@ -5,7 +5,7 @@ import subprocess
 import sys
 from types import ModuleType
 
-import ndjson
+import nbjson
 
 
 class Interface(ctypes.Structure):
@@ -59,7 +59,7 @@ def _run_regression():
     numpy.__dict__["ndarray"] = Array
     sys.modules["numpy"] = numpy
 
-    assert ndjson.dumps(Array(), option=ndjson.OPT_SERIALIZE_NUMPY) == b"[7]"
+    assert nbjson.dumps(Array(), option=nbjson.OPT_SERIALIZE_NUMPY) == b"[7]"
     assert interface.two == 2
 
 

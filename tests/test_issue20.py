@@ -7,13 +7,13 @@ import sys
 def test_uuid_missing_int_does_not_crash():
     code = """
 import uuid
-import ndjson
+import nbjson
 
 value = uuid.UUID(int=0)
 object.__delattr__(value, 'int')
 try:
-    ndjson.dumps(value)
-except ndjson.JSONEncodeError:
+    nbjson.dumps(value)
+except nbjson.JSONEncodeError:
     pass
 else:
     raise AssertionError('invalid UUID serialized')

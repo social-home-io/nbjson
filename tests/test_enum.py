@@ -9,7 +9,7 @@ import weakref
 
 import pytest
 
-import ndjson
+import nbjson
 
 
 class StrEnum(str, enum.Enum):
@@ -65,7 +65,7 @@ class TestEnum:
     def test_value_getter_error_does_not_crash(self, as_key):
         script = f"""
 from enum import Enum
-import ndjson
+import nbjson
 
 class Item(Enum):
     VALUE = 1
@@ -76,9 +76,9 @@ class Item(Enum):
 
 member = Item.VALUE
 if {as_key!r}:
-    ndjson.dumps({{member: 1}}, option=ndjson.OPT_NON_STR_KEYS)
+    nbjson.dumps({{member: 1}}, option=nbjson.OPT_NON_STR_KEYS)
 else:
-    ndjson.dumps(member)
+    nbjson.dumps(member)
 """
         result = subprocess.run(
             [sys.executable, "-c", script], capture_output=True, text=True, check=False
@@ -102,7 +102,7 @@ else:
                 return result
 
         for _ in range(10):
-            assert ndjson.dumps(Item.VALUE) == b"[1]"
+            assert nbjson.dumps(Item.VALUE) == b"[1]"
         assert all(ref() is None for ref in refs)
 
     def test_cannot_subclass(self):
@@ -117,40 +117,40 @@ else:
                 B = "b"
 
     def test_arbitrary_enum(self):
-        assert ndjson.dumps(UnspecifiedEnum.A) == b'"a"'
-        assert ndjson.dumps(UnspecifiedEnum.B) == b"1"
-        assert ndjson.dumps(UnspecifiedEnum.C) == b"1.1"
-        assert ndjson.dumps(UnspecifiedEnum.D) == b'{"d":1}'
+        assert nbjson.dumps(UnspecifiedEnum.A) == b'"a"'
+        assert nbjson.dumps(UnspecifiedEnum.B) == b"1"
+        assert nbjson.dumps(UnspecifiedEnum.C) == b"1.1"
+        assert nbjson.dumps(UnspecifiedEnum.D) == b'{"d":1}'
 
     def test_custom_enum(self):
-        assert ndjson.dumps(UnspecifiedEnum.E, default=default) == b'"c"'
+        assert nbjson.dumps(UnspecifiedEnum.E, default=default) == b'"c"'
 
     def test_enum_options(self):
         assert (
-            ndjson.dumps(UnspecifiedEnum.F, option=ndjson.OPT_NAIVE_UTC)
+            nbjson.dumps(UnspecifiedEnum.F, option=nbjson.OPT_NAIVE_UTC)
             == b'"1970-01-01T00:00:00+00:00"'
         )
 
     def test_int_enum(self):
-        assert ndjson.dumps(IntEnum.ONE) == b"1"
+        assert nbjson.dumps(IntEnum.ONE) == b"1"
 
     def test_intenum_enum(self):
-        assert ndjson.dumps(IntEnumEnum.ONE) == b"1"
+        assert nbjson.dumps(IntEnumEnum.ONE) == b"1"
 
     def test_intflag_enum(self):
-        assert ndjson.dumps(IntFlagEnum.ONE) == b"1"
+        assert nbjson.dumps(IntFlagEnum.ONE) == b"1"
 
     def test_flag_enum(self):
-        assert ndjson.dumps(FlagEnum.ONE) == b"1"
+        assert nbjson.dumps(FlagEnum.ONE) == b"1"
 
     def test_auto_enum(self):
-        assert ndjson.dumps(AutoEnum.A) == b'"a"'
+        assert nbjson.dumps(AutoEnum.A) == b'"a"'
 
     def test_float_enum(self):
-        assert ndjson.dumps(FloatEnum.ONE) == b"1.1"
+        assert nbjson.dumps(FloatEnum.ONE) == b"1.1"
 
     def test_str_enum(self):
-        assert ndjson.dumps(StrEnum.AAA) == b'"aaa"'
+        assert nbjson.dumps(StrEnum.AAA) == b'"aaa"'
 
     def test_bool_enum(self):
         with pytest.raises(TypeError):
@@ -160,10 +160,10 @@ else:
 
     def test_non_str_keys_enum(self):
         assert (
-            ndjson.dumps({StrEnum.AAA: 1}, option=ndjson.OPT_NON_STR_KEYS)
+            nbjson.dumps({StrEnum.AAA: 1}, option=nbjson.OPT_NON_STR_KEYS)
             == b'{"aaa":1}'
         )
         assert (
-            ndjson.dumps({IntEnum.ONE: 1}, option=ndjson.OPT_NON_STR_KEYS)
+            nbjson.dumps({IntEnum.ONE: 1}, option=nbjson.OPT_NON_STR_KEYS)
             == b'{"1":1}'
         )

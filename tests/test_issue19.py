@@ -11,8 +11,8 @@ def test_deep_loads_with_small_stack():
     for opening, closing in ((b"[", b"]"), (b'{"a":', b"}")):
         payload = opening * 1024 + b"0" + closing * 1024
         code = (
-            "import ndjson\n"
-            f"value = ndjson.loads({payload!r})\n"
+            "import nbjson\n"
+            f"value = nbjson.loads({payload!r})\n"
             "for _ in range(1024):\n"
             "    value = value[0] if isinstance(value, list) else value['a']\n"
             "assert value == 0\n"

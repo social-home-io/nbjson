@@ -5,130 +5,130 @@ import json
 
 import pytest
 
-import ndjson
+import nbjson
 
 
 def test_issue565():
     assert (
-        ndjson.dumps("\n\r\u000b\f\u001c\u001d\u001e")
+        nbjson.dumps("\n\r\u000b\f\u001c\u001d\u001e")
         == b'"\\n\\r\\u000b\\f\\u001c\\u001d\\u001e"'
     )
 
 
 def test_0x00():
-    assert ndjson.dumps("\u0000") == b'"\\u0000"'
+    assert nbjson.dumps("\u0000") == b'"\\u0000"'
 
 
 def test_0x01():
-    assert ndjson.dumps("\u0001") == b'"\\u0001"'
+    assert nbjson.dumps("\u0001") == b'"\\u0001"'
 
 
 def test_0x02():
-    assert ndjson.dumps("\u0002") == b'"\\u0002"'
+    assert nbjson.dumps("\u0002") == b'"\\u0002"'
 
 
 def test_0x03():
-    assert ndjson.dumps("\u0003") == b'"\\u0003"'
+    assert nbjson.dumps("\u0003") == b'"\\u0003"'
 
 
 def test_0x04():
-    assert ndjson.dumps("\u0004") == b'"\\u0004"'
+    assert nbjson.dumps("\u0004") == b'"\\u0004"'
 
 
 def test_0x05():
-    assert ndjson.dumps("\u0005") == b'"\\u0005"'
+    assert nbjson.dumps("\u0005") == b'"\\u0005"'
 
 
 def test_0x06():
-    assert ndjson.dumps("\u0006") == b'"\\u0006"'
+    assert nbjson.dumps("\u0006") == b'"\\u0006"'
 
 
 def test_0x07():
-    assert ndjson.dumps("\u0007") == b'"\\u0007"'
+    assert nbjson.dumps("\u0007") == b'"\\u0007"'
 
 
 def test_0x08():
-    assert ndjson.dumps("\u0008") == b'"\\b"'
+    assert nbjson.dumps("\u0008") == b'"\\b"'
 
 
 def test_0x09():
-    assert ndjson.dumps("\u0009") == b'"\\t"'
+    assert nbjson.dumps("\u0009") == b'"\\t"'
 
 
 def test_0x0a():
-    assert ndjson.dumps("\u000a") == b'"\\n"'
+    assert nbjson.dumps("\u000a") == b'"\\n"'
 
 
 def test_0x0b():
-    assert ndjson.dumps("\u000b") == b'"\\u000b"'
+    assert nbjson.dumps("\u000b") == b'"\\u000b"'
 
 
 def test_0x0c():
-    assert ndjson.dumps("\u000c") == b'"\\f"'
+    assert nbjson.dumps("\u000c") == b'"\\f"'
 
 
 def test_0x0d():
-    assert ndjson.dumps("\u000d") == b'"\\r"'
+    assert nbjson.dumps("\u000d") == b'"\\r"'
 
 
 def test_0x0e():
-    assert ndjson.dumps("\u000e") == b'"\\u000e"'
+    assert nbjson.dumps("\u000e") == b'"\\u000e"'
 
 
 def test_0x0f():
-    assert ndjson.dumps("\u000f") == b'"\\u000f"'
+    assert nbjson.dumps("\u000f") == b'"\\u000f"'
 
 
 def test_0x10():
-    assert ndjson.dumps("\u0010") == b'"\\u0010"'
+    assert nbjson.dumps("\u0010") == b'"\\u0010"'
 
 
 def test_0x11():
-    assert ndjson.dumps("\u0011") == b'"\\u0011"'
+    assert nbjson.dumps("\u0011") == b'"\\u0011"'
 
 
 def test_0x12():
-    assert ndjson.dumps("\u0012") == b'"\\u0012"'
+    assert nbjson.dumps("\u0012") == b'"\\u0012"'
 
 
 def test_0x13():
-    assert ndjson.dumps("\u0013") == b'"\\u0013"'
+    assert nbjson.dumps("\u0013") == b'"\\u0013"'
 
 
 def test_0x14():
-    assert ndjson.dumps("\u0014") == b'"\\u0014"'
+    assert nbjson.dumps("\u0014") == b'"\\u0014"'
 
 
 def test_0x15():
-    assert ndjson.dumps("\u0015") == b'"\\u0015"'
+    assert nbjson.dumps("\u0015") == b'"\\u0015"'
 
 
 def test_0x16():
-    assert ndjson.dumps("\u0016") == b'"\\u0016"'
+    assert nbjson.dumps("\u0016") == b'"\\u0016"'
 
 
 def test_0x17():
-    assert ndjson.dumps("\u0017") == b'"\\u0017"'
+    assert nbjson.dumps("\u0017") == b'"\\u0017"'
 
 
 def test_0x18():
-    assert ndjson.dumps("\u0018") == b'"\\u0018"'
+    assert nbjson.dumps("\u0018") == b'"\\u0018"'
 
 
 def test_0x19():
-    assert ndjson.dumps("\u0019") == b'"\\u0019"'
+    assert nbjson.dumps("\u0019") == b'"\\u0019"'
 
 
 def test_0x1a():
-    assert ndjson.dumps("\u001a") == b'"\\u001a"'
+    assert nbjson.dumps("\u001a") == b'"\\u001a"'
 
 
 def test_backslash():
-    assert ndjson.dumps("\\") == b'"\\\\"'
+    assert nbjson.dumps("\\") == b'"\\\\"'
 
 
 def test_quote():
-    assert ndjson.dumps('"') == b'"\\""'
+    assert nbjson.dumps('"') == b'"\\""'
 
 
 @pytest.mark.parametrize(
@@ -137,7 +137,7 @@ def test_quote():
 def test_large_unescaped_string(size):
     value = {"media": "a" * size}
     expected = json.dumps(value, separators=(",", ":")).encode() + b"\n"
-    assert ndjson.dumps(value, option=ndjson.OPT_APPEND_NEWLINE) == expected
+    assert nbjson.dumps(value, option=nbjson.OPT_APPEND_NEWLINE) == expected
 
 
 @pytest.mark.parametrize("tail_size", [0, 1, 15, 16, 17, 31, 32, 33, 255])
@@ -147,8 +147,8 @@ def test_large_string_at_vector_boundaries(tail_size):
     text = "a" * (size - 2) + "é"
     value = ["prefix", {text: text}, "suffix"]
     expected = json.dumps(value, ensure_ascii=False, indent=2).encode() + b"\n"
-    options = ndjson.OPT_INDENT_2 | ndjson.OPT_APPEND_NEWLINE
-    assert ndjson.dumps(value, option=options) == expected
+    options = nbjson.OPT_INDENT_2 | nbjson.OPT_APPEND_NEWLINE
+    assert nbjson.dumps(value, option=options) == expected
 
 
 @pytest.mark.parametrize("offset", [0, 127, 128, 255, 256, (1 << 20) + 2])
@@ -165,7 +165,7 @@ def test_large_string_in_container(offset, insert):
         "suffix": 42,
     }
     expected = json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode()
-    assert ndjson.dumps(value) == expected
+    assert nbjson.dumps(value) == expected
 
 
 @pytest.mark.parametrize(
@@ -178,4 +178,4 @@ def test_large_string_with_expanding_escape_suffix(suffix):
     text = "a" * ((1 << 20) - 32) + suffix
     value = {"media": text, "next": [1, 2]}
     expected = json.dumps(value, separators=(",", ":")).encode()
-    assert ndjson.dumps(value) == expected
+    assert nbjson.dumps(value) == expected

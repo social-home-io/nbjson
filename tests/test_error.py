@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-import ndjson
+import nbjson
 
 from .util import needs_data, read_fixture_str
 
@@ -37,13 +37,13 @@ class TestJsonDecodeError:
             json.loads(data)
 
         with pytest.raises(json.decoder.JSONDecodeError) as ndjson_exc_info:
-            ndjson.loads(data)
+            nbjson.loads(data)
 
         assert self._get_error_infos(ndjson_exc_info) == expected_err_infos
 
     def test_empty(self):
-        with pytest.raises(ndjson.JSONDecodeError) as json_exc_info:
-            ndjson.loads("")
+        with pytest.raises(nbjson.JSONDecodeError) as json_exc_info:
+            nbjson.loads("")
         assert str(json_exc_info.value).startswith(
             "Input is a zero-length, empty document:",
         )
@@ -100,7 +100,7 @@ class TestJsonDecodeError:
         assert self._get_error_infos(json_exc_info) in exc_info
 
         with pytest.raises(json.decoder.JSONDecodeError) as json_exc_info:
-            ndjson.loads(data)
+            nbjson.loads(data)
 
         assert self._get_error_infos(json_exc_info) in exc_info
 
@@ -146,9 +146,9 @@ def default_customerror(obj):
 
 class TestJsonEncodeError:
     def test_dumps_arg(self):
-        with pytest.raises(ndjson.JSONEncodeError) as exc_info:
-            ndjson.dumps()  # type: ignore
-        assert exc_info.type == ndjson.JSONEncodeError
+        with pytest.raises(nbjson.JSONEncodeError) as exc_info:
+            nbjson.dumps()  # type: ignore
+        assert exc_info.type == nbjson.JSONEncodeError
         assert (
             str(exc_info.value)
             == "dumps() missing 1 required positional argument: 'obj'"
@@ -156,44 +156,44 @@ class TestJsonEncodeError:
         assert exc_info.value.__cause__ is None
 
     def test_dumps_chain_none(self):
-        with pytest.raises(ndjson.JSONEncodeError) as exc_info:
-            ndjson.dumps(Custom())
-        assert exc_info.type == ndjson.JSONEncodeError
+        with pytest.raises(nbjson.JSONEncodeError) as exc_info:
+            nbjson.dumps(Custom())
+        assert exc_info.type == nbjson.JSONEncodeError
         assert str(exc_info.value) == "Type is not JSON serializable: Custom"
         assert exc_info.value.__cause__ is None
 
     def test_dumps_chain_u64(self):
-        with pytest.raises(ndjson.JSONEncodeError) as exc_info:
-            ndjson.dumps([18446744073709551615, Custom()])
-        assert exc_info.type == ndjson.JSONEncodeError
+        with pytest.raises(nbjson.JSONEncodeError) as exc_info:
+            nbjson.dumps([18446744073709551615, Custom()])
+        assert exc_info.type == nbjson.JSONEncodeError
         assert exc_info.value.__cause__ is None
 
     def test_dumps_chain_default_typeerror(self):
-        with pytest.raises(ndjson.JSONEncodeError) as exc_info:
-            ndjson.dumps(Custom(), default=default_typeerror)
-        assert exc_info.type == ndjson.JSONEncodeError
+        with pytest.raises(nbjson.JSONEncodeError) as exc_info:
+            nbjson.dumps(Custom(), default=default_typeerror)
+        assert exc_info.type == nbjson.JSONEncodeError
         assert isinstance(exc_info.value.__cause__, TypeError)
 
     def test_dumps_chain_default_systemerror(self):
-        with pytest.raises(ndjson.JSONEncodeError) as exc_info:
-            ndjson.dumps(Custom(), default=default_systemerror)
-        assert exc_info.type == ndjson.JSONEncodeError
+        with pytest.raises(nbjson.JSONEncodeError) as exc_info:
+            nbjson.dumps(Custom(), default=default_systemerror)
+        assert exc_info.type == nbjson.JSONEncodeError
         assert isinstance(exc_info.value.__cause__, SystemError)
 
     def test_dumps_chain_default_importerror(self):
-        with pytest.raises(ndjson.JSONEncodeError) as exc_info:
-            ndjson.dumps(Custom(), default=default_importerror)
-        assert exc_info.type == ndjson.JSONEncodeError
+        with pytest.raises(nbjson.JSONEncodeError) as exc_info:
+            nbjson.dumps(Custom(), default=default_importerror)
+        assert exc_info.type == nbjson.JSONEncodeError
         assert isinstance(exc_info.value.__cause__, ImportError)
 
     def test_dumps_chain_default_customerror(self):
-        with pytest.raises(ndjson.JSONEncodeError) as exc_info:
-            ndjson.dumps(Custom(), default=default_customerror)
-        assert exc_info.type == ndjson.JSONEncodeError
+        with pytest.raises(nbjson.JSONEncodeError) as exc_info:
+            nbjson.dumps(Custom(), default=default_customerror)
+        assert exc_info.type == nbjson.JSONEncodeError
         assert isinstance(exc_info.value.__cause__, CustomException)
         assert str(exc_info.value.__cause__) == CUSTOM_ERROR_MESSAGE
 
     def test_dumps_normalize_exception(self):
-        with pytest.raises(ndjson.JSONEncodeError) as exc_info:
-            ndjson.dumps(10**60)
-        assert exc_info.type == ndjson.JSONEncodeError
+        with pytest.raises(nbjson.JSONEncodeError) as exc_info:
+            nbjson.dumps(10**60)
+        assert exc_info.type == nbjson.JSONEncodeError

@@ -1,4 +1,4 @@
-# ndjson
+# nbjson
 
 A fast, correct JSON library for Python, written in C++ with
 [nanobind](https://github.com/wjakob/nanobind). It is a drop-in
@@ -13,13 +13,13 @@ colliding dict-key hashes, stack exhaustion on deeply nested input, …), and
 parses with the latest upstream [yyjson](https://github.com/ibireme/yyjson).
 
 ```python
-import ndjson
+import nbjson
 
-ndjson.dumps({"a": [1, 2.5, None]}, option=ndjson.OPT_INDENT_2 | ndjson.OPT_SORT_KEYS)
-ndjson.loads(b'{"a": [1, 2.5, null]}')
+nbjson.dumps({"a": [1, 2.5, None]}, option=nbjson.OPT_INDENT_2 | nbjson.OPT_SORT_KEYS)
+nbjson.loads(b'{"a": [1, 2.5, null]}')
 ```
 
-Migrating from orjson is a rename: `import ndjson as orjson`.
+Migrating from orjson is a rename: `import nbjson as orjson`.
 
 ## Features
 
@@ -29,7 +29,7 @@ Everything orjson 3.13 does:
   `loads(bytes | bytearray | memoryview | str)`
 - native `dataclass`, `datetime` / `date` / `time` (RFC 3339; zoneinfo,
   pytz, pendulum, dateutil), `enum`, `uuid.UUID`, `numpy` arrays and
-  scalars, subclasses of `str` / `int` / `dict` / `list`, `ndjson.Fragment`
+  scalars, subclasses of `str` / `int` / `dict` / `list`, `nbjson.Fragment`
   for pre-serialized JSON
 - every `OPT_*` flag: `APPEND_NEWLINE`, `INDENT_2`, `NAIVE_UTC`,
   `NON_STR_KEYS`, `OMIT_MICROSECONDS`, `PASSTHROUGH_DATACLASS`,
@@ -39,13 +39,13 @@ Everything orjson 3.13 does:
   `json.JSONDecodeError` / `ValueError`) with orjson's messages and
   positions
 
-See orjson's documentation for the details of each option; ndjson behaves
+See orjson's documentation for the details of each option; nbjson behaves
 the same.
 
 ## Compatibility testing
 
 `tests/` is meteorjson's full test suite (orjson's suite plus the
-meteorjson security regressions), run against ndjson unchanged apart from
+meteorjson security regressions), run against nbjson unchanged apart from
 the module name. `tests/test_differential.py` additionally compares
 `dumps` output and `loads` results/errors byte for byte with
 orjson/meteorjson on random documents.

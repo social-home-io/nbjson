@@ -8,7 +8,7 @@ import re
 
 import pytest
 
-import ndjson
+import nbjson
 
 SIMPLE_TYPES = (1, 1.0, -1, None, "str", True, False)
 
@@ -24,40 +24,40 @@ class TestApi:
         """
         loads() handles trailing whitespace
         """
-        assert ndjson.loads("{}\n\t ") == {}
+        assert nbjson.loads("{}\n\t ") == {}
 
     def test_loads_trailing_invalid(self):
         """
         loads() handles trailing invalid
         """
-        pytest.raises(ndjson.JSONDecodeError, ndjson.loads, "{}\n\t a")
+        pytest.raises(nbjson.JSONDecodeError, nbjson.loads, "{}\n\t a")
 
     def test_simple_json(self):
         """
         dumps() equivalent to json on simple types
         """
         for obj in SIMPLE_TYPES:
-            assert ndjson.dumps(obj) == json.dumps(obj).encode("utf-8")
+            assert nbjson.dumps(obj) == json.dumps(obj).encode("utf-8")
 
     def test_simple_round_trip(self):
         """
         dumps(), loads() round trip on simple types
         """
         for obj in SIMPLE_TYPES:
-            assert ndjson.loads(ndjson.dumps(obj)) == obj
+            assert nbjson.loads(nbjson.dumps(obj)) == obj
 
     def test_loads_type(self):
         """
         loads() invalid type
         """
         for val in (1, 3.14, [], {}, None):  # type: ignore
-            pytest.raises(ndjson.JSONDecodeError, ndjson.loads, val)  # type: ignore
+            pytest.raises(nbjson.JSONDecodeError, nbjson.loads, val)  # type: ignore
 
     def test_loads_recursion_partial(self):
         """
         loads() recursion limit partial
         """
-        pytest.raises(ndjson.JSONDecodeError, ndjson.loads, "[" * (1024 * 1024))
+        pytest.raises(nbjson.JSONDecodeError, nbjson.loads, "[" * (1024 * 1024))
 
     def test_loads_recursion_valid_limit_array(self):
         """
@@ -65,7 +65,7 @@ class TestApi:
         """
         n = LOADS_RECURSION_LIMIT + 1
         value = b"[" * n + b"]" * n
-        pytest.raises(ndjson.JSONDecodeError, ndjson.loads, value)
+        pytest.raises(nbjson.JSONDecodeError, nbjson.loads, value)
 
     def test_loads_recursion_valid_limit_object(self):
         """
@@ -73,7 +73,7 @@ class TestApi:
         """
         n = LOADS_RECURSION_LIMIT
         value = b'{"key":' * n + b'{"key":true}' + b"}" * n
-        pytest.raises(ndjson.JSONDecodeError, ndjson.loads, value)
+        pytest.raises(nbjson.JSONDecodeError, nbjson.loads, value)
 
     def test_loads_recursion_valid_limit_mixed(self):
         """
@@ -81,7 +81,7 @@ class TestApi:
         """
         n = LOADS_RECURSION_LIMIT
         value = b"".join((b"[", b'{"key":' * n, b'{"key":true}' + b"}" * n, b"]"))
-        pytest.raises(ndjson.JSONDecodeError, ndjson.loads, value)
+        pytest.raises(nbjson.JSONDecodeError, nbjson.loads, value)
 
     def test_loads_recursion_valid_excessive_array(self):
         """
@@ -89,7 +89,7 @@ class TestApi:
         """
         n = 10000000
         value = b"[" * n + b"]" * n
-        pytest.raises(ndjson.JSONDecodeError, ndjson.loads, value)
+        pytest.raises(nbjson.JSONDecodeError, nbjson.loads, value)
 
     def test_loads_recursion_valid_limit_array_pretty(self):
         """
@@ -97,7 +97,7 @@ class TestApi:
         """
         n = LOADS_RECURSION_LIMIT + 1
         value = b"[\n  " * n + b"]" * n
-        pytest.raises(ndjson.JSONDecodeError, ndjson.loads, value)
+        pytest.raises(nbjson.JSONDecodeError, nbjson.loads, value)
 
     def test_loads_recursion_valid_limit_object_pretty(self):
         """
@@ -105,7 +105,7 @@ class TestApi:
         """
         n = LOADS_RECURSION_LIMIT
         value = b'{\n  "key":' * n + b'{"key":true}' + b"}" * n
-        pytest.raises(ndjson.JSONDecodeError, ndjson.loads, value)
+        pytest.raises(nbjson.JSONDecodeError, nbjson.loads, value)
 
     def test_loads_recursion_valid_limit_mixed_pretty(self):
         """
@@ -113,7 +113,7 @@ class TestApi:
         """
         n = LOADS_RECURSION_LIMIT
         value = b'[\n  {"key":' * n + b'{"key":true}' + b"}" * n + b"]"
-        pytest.raises(ndjson.JSONDecodeError, ndjson.loads, value)
+        pytest.raises(nbjson.JSONDecodeError, nbjson.loads, value)
 
     def test_loads_recursion_valid_excessive_array_pretty(self):
         """
@@ -121,66 +121,66 @@ class TestApi:
         """
         n = 10000000
         value = b"[\n  " * n + b"]" * n
-        pytest.raises(ndjson.JSONDecodeError, ndjson.loads, value)
+        pytest.raises(nbjson.JSONDecodeError, nbjson.loads, value)
 
     def test_version(self):
         """
         __version__
         """
-        assert re.match(r"^\d+\.\d+(\.\d+)?", ndjson.__version__)
+        assert re.match(r"^\d+\.\d+(\.\d+)?", nbjson.__version__)
 
     def test_valueerror(self):
         """
-        ndjson.JSONDecodeError is a subclass of ValueError
+        nbjson.JSONDecodeError is a subclass of ValueError
         """
-        pytest.raises(ndjson.JSONDecodeError, ndjson.loads, "{")
-        pytest.raises(ValueError, ndjson.loads, "{")
+        pytest.raises(nbjson.JSONDecodeError, nbjson.loads, "{")
+        pytest.raises(ValueError, nbjson.loads, "{")
 
     def test_optional_none(self):
         """
         dumps() option, default None
         """
-        assert ndjson.dumps([], option=None) == b"[]"
-        assert ndjson.dumps([], default=None) == b"[]"
-        assert ndjson.dumps([], option=None, default=None) == b"[]"
-        assert ndjson.dumps([], None, None) == b"[]"
+        assert nbjson.dumps([], option=None) == b"[]"
+        assert nbjson.dumps([], default=None) == b"[]"
+        assert nbjson.dumps([], option=None, default=None) == b"[]"
+        assert nbjson.dumps([], None, None) == b"[]"
 
     def test_option_not_int(self):
         """
         dumps() option not int or None
         """
-        with pytest.raises(ndjson.JSONEncodeError):
-            ndjson.dumps(True, option=True)
+        with pytest.raises(nbjson.JSONEncodeError):
+            nbjson.dumps(True, option=True)
 
     def test_option_invalid_int(self):
         """
         dumps() option invalid 64-bit number
         """
-        with pytest.raises(ndjson.JSONEncodeError):
-            ndjson.dumps(True, option=9223372036854775809)
+        with pytest.raises(nbjson.JSONEncodeError):
+            nbjson.dumps(True, option=9223372036854775809)
 
     def test_option_range_low(self):
         """
         dumps() option out of range low
         """
-        with pytest.raises(ndjson.JSONEncodeError):
-            ndjson.dumps(True, option=-1)
+        with pytest.raises(nbjson.JSONEncodeError):
+            nbjson.dumps(True, option=-1)
 
     def test_option_range_high(self):
         """
         dumps() option out of range high
         """
-        with pytest.raises(ndjson.JSONEncodeError):
-            ndjson.dumps(True, option=1 << 12)
+        with pytest.raises(nbjson.JSONEncodeError):
+            nbjson.dumps(True, option=1 << 12)
 
     def test_opts_multiple(self):
         """
         dumps() multiple option
         """
         assert (
-            ndjson.dumps(
+            nbjson.dumps(
                 [1, datetime.datetime(2000, 1, 1, 2, 3, 4)],
-                option=ndjson.OPT_STRICT_INTEGER | ndjson.OPT_NAIVE_UTC,
+                option=nbjson.OPT_STRICT_INTEGER | nbjson.OPT_NAIVE_UTC,
             )
             == b'[1,"2000-01-01T02:03:04+00:00"]'
         )
@@ -190,37 +190,37 @@ class TestApi:
         dumps() positional arg
         """
         with pytest.raises(TypeError):
-            ndjson.dumps(__obj={})  # type: ignore
+            nbjson.dumps(__obj={})  # type: ignore
         with pytest.raises(TypeError):
-            ndjson.dumps(zxc={})  # type: ignore
+            nbjson.dumps(zxc={})  # type: ignore
 
     def test_default_unknown_kwarg(self):
         """
         dumps() unknown kwarg
         """
         with pytest.raises(TypeError):
-            ndjson.dumps({}, zxc=default)  # type: ignore
+            nbjson.dumps({}, zxc=default)  # type: ignore
 
     def test_default_empty_kwarg(self):
         """
         dumps() empty kwarg
         """
-        assert ndjson.dumps(None) == b"null"
+        assert nbjson.dumps(None) == b"null"
 
     def test_default_twice(self):
         """
         dumps() default twice
         """
         with pytest.raises(TypeError):
-            ndjson.dumps({}, default, default=default)  # type: ignore
+            nbjson.dumps({}, default, default=default)  # type: ignore
 
     def test_option_twice(self):
         """
         dumps() option twice
         """
         with pytest.raises(TypeError):
-            ndjson.dumps(
-                {}, None, ndjson.OPT_NAIVE_UTC, option=ndjson.OPT_NAIVE_UTC
+            nbjson.dumps(
+                {}, None, nbjson.OPT_NAIVE_UTC, option=nbjson.OPT_NAIVE_UTC
             )  # type: ignore
 
     def test_option_mixed(self):
@@ -233,10 +233,10 @@ class TestApi:
                 return "zxc"
 
         assert (
-            ndjson.dumps(
+            nbjson.dumps(
                 [Custom(), datetime.datetime(2000, 1, 1, 2, 3, 4)],
                 default,
-                option=ndjson.OPT_NAIVE_UTC,
+                option=nbjson.OPT_NAIVE_UTC,
             )
             == b'["zxc","2000-01-01T02:03:04+00:00"]'
         )
@@ -246,31 +246,31 @@ class TestApi:
         dumps() valid __text_signature__
         """
         assert (
-            str(inspect.signature(ndjson.dumps))
+            str(inspect.signature(nbjson.dumps))
             == "(obj, /, default=None, option=None)"
         )
-        inspect.signature(ndjson.dumps).bind("str")
-        inspect.signature(ndjson.dumps).bind("str", default=default, option=1)
-        inspect.signature(ndjson.dumps).bind("str", default=None, option=None)
+        inspect.signature(nbjson.dumps).bind("str")
+        inspect.signature(nbjson.dumps).bind("str", default=default, option=1)
+        inspect.signature(nbjson.dumps).bind("str", default=None, option=None)
 
     def test_loads_signature(self):
         """
         loads() valid __text_signature__
         """
-        assert str(inspect.signature(ndjson.loads)), "(obj == /)"
-        inspect.signature(ndjson.loads).bind("[]")
+        assert str(inspect.signature(nbjson.loads)), "(obj == /)"
+        inspect.signature(nbjson.loads).bind("[]")
 
     def test_dumps_module_str(self):
         """
-        ndjson.dumps.__module__ is a str
+        nbjson.dumps.__module__ is a str
         """
-        assert ndjson.dumps.__module__ == "ndjson"
+        assert nbjson.dumps.__module__ == "nbjson"
 
     def test_loads_module_str(self):
         """
-        ndjson.loads.__module__ is a str
+        nbjson.loads.__module__ is a str
         """
-        assert ndjson.loads.__module__ == "ndjson"
+        assert nbjson.loads.__module__ == "nbjson"
 
     def test_bytes_buffer(self):
         """
@@ -279,11 +279,11 @@ class TestApi:
         a = "a" * 900
         b = "b" * 4096
         c = "c" * 4096 * 4096
-        assert ndjson.dumps([a, b, c]) == f'["{a}","{b}","{c}"]'.encode("utf-8")
+        assert nbjson.dumps([a, b, c]) == f'["{a}","{b}","{c}"]'.encode("utf-8")
 
     def test_bytes_null_terminated(self):
         """
         dumps() PyBytesObject buffer is null-terminated
         """
         # would raise ValueError: invalid literal for int() with base 10: b'1596728892'
-        int(ndjson.dumps(1596728892))
+        int(nbjson.dumps(1596728892))

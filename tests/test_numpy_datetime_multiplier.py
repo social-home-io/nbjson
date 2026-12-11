@@ -9,15 +9,15 @@ import pytest
 def test_numpy_datetime_multiplier_raises():
     pytest.importorskip("numpy")
     code = """
-import ndjson
+import nbjson
 import numpy as np
 
-assert ndjson.dumps(
-    np.array([0], dtype="datetime64[D]"), option=ndjson.OPT_SERIALIZE_NUMPY
+assert nbjson.dumps(
+    np.array([0], dtype="datetime64[D]"), option=nbjson.OPT_SERIALIZE_NUMPY
 ) == b'["1970-01-01T00:00:00"]'
 for value in (np.array([0], dtype="datetime64[2D]"), np.datetime64(0, "2D")):
     try:
-        ndjson.dumps(value, option=ndjson.OPT_SERIALIZE_NUMPY)
+        nbjson.dumps(value, option=nbjson.OPT_SERIALIZE_NUMPY)
     except TypeError:
         pass
     else:

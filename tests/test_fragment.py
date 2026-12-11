@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-import ndjson
+import nbjson
 
 try:
     import pandas as pd
@@ -21,16 +21,16 @@ def test_fragment_type_stays_alive_after_exports_removed():
 import gc
 import sys
 import weakref
-import ndjson
-fragment_type = ndjson.Fragment
+import nbjson
+fragment_type = nbjson.Fragment
 weak = weakref.ref(fragment_type)
-del ndjson.Fragment
-del sys.modules['ndjson._ndjson'].Fragment
+del nbjson.Fragment
+del sys.modules['nbjson._nbjson'].Fragment
 del fragment_type
 gc.collect()
 assert weak() is not None
 try:
-    ndjson.dumps(object())
+    nbjson.dumps(object())
 except TypeError:
     pass
 else:
@@ -44,72 +44,72 @@ else:
 
 class TestFragment:
     def test_fragment_fragment_eq(self):
-        assert ndjson.Fragment(b"{}") != ndjson.Fragment(b"{}")
+        assert nbjson.Fragment(b"{}") != nbjson.Fragment(b"{}")
 
     def test_fragment_fragment_not_mut(self):
-        fragment = ndjson.Fragment(b"{}")
+        fragment = nbjson.Fragment(b"{}")
         with pytest.raises(AttributeError):
             fragment.contents = b"[]"
-        assert ndjson.dumps(fragment) == b"{}"
+        assert nbjson.dumps(fragment) == b"{}"
 
     def test_fragment_repr(self):
-        assert repr(ndjson.Fragment(b"{}")).startswith(
-            "<ndjson.Fragment object at "
+        assert repr(nbjson.Fragment(b"{}")).startswith(
+            "<nbjson.Fragment object at "
         )
 
     def test_fragment_fragment_bytes(self):
-        assert ndjson.dumps(ndjson.Fragment(b"{}")) == b"{}"
-        assert ndjson.dumps(ndjson.Fragment(b"[]")) == b"[]"
-        assert ndjson.dumps([ndjson.Fragment(b"{}")]) == b"[{}]"
-        assert ndjson.dumps([ndjson.Fragment(b'{}"a\\')]) == b'[{}"a\\]'
+        assert nbjson.dumps(nbjson.Fragment(b"{}")) == b"{}"
+        assert nbjson.dumps(nbjson.Fragment(b"[]")) == b"[]"
+        assert nbjson.dumps([nbjson.Fragment(b"{}")]) == b"[{}]"
+        assert nbjson.dumps([nbjson.Fragment(b'{}"a\\')]) == b'[{}"a\\]'
 
     def test_fragment_fragment_str(self):
-        assert ndjson.dumps(ndjson.Fragment("{}")) == b"{}"
-        assert ndjson.dumps(ndjson.Fragment("[]")) == b"[]"
-        assert ndjson.dumps([ndjson.Fragment("{}")]) == b"[{}]"
-        assert ndjson.dumps([ndjson.Fragment('{}"a\\')]) == b'[{}"a\\]'
+        assert nbjson.dumps(nbjson.Fragment("{}")) == b"{}"
+        assert nbjson.dumps(nbjson.Fragment("[]")) == b"[]"
+        assert nbjson.dumps([nbjson.Fragment("{}")]) == b"[{}]"
+        assert nbjson.dumps([nbjson.Fragment('{}"a\\')]) == b'[{}"a\\]'
 
     def test_fragment_fragment_str_empty(self):
-        assert ndjson.dumps(ndjson.Fragment("")) == b""
+        assert nbjson.dumps(nbjson.Fragment("")) == b""
 
     def test_fragment_fragment_str_str(self):
-        assert ndjson.dumps(ndjson.Fragment('"str"')) == b'"str"'
+        assert nbjson.dumps(nbjson.Fragment('"str"')) == b'"str"'
 
     def test_fragment_fragment_str_emoji(self):
-        assert ndjson.dumps(ndjson.Fragment('"🐈"')) == b'"\xf0\x9f\x90\x88"'
+        assert nbjson.dumps(nbjson.Fragment('"🐈"')) == b'"\xf0\x9f\x90\x88"'
 
     def test_fragment_fragment_str_array(self):
         n = 8096
-        obj = [ndjson.Fragment('"🐈"')] * n
+        obj = [nbjson.Fragment('"🐈"')] * n
         ref = b"[" + b",".join(b'"\xf0\x9f\x90\x88"' for _ in range(n)) + b"]"
-        assert ndjson.dumps(obj) == ref
+        assert nbjson.dumps(obj) == ref
 
     def test_fragment_fragment_str_invalid(self):
-        with pytest.raises(ndjson.JSONEncodeError):
-            ndjson.dumps(ndjson.Fragment("\ud800"))  # type: ignore
+        with pytest.raises(nbjson.JSONEncodeError):
+            nbjson.dumps(nbjson.Fragment("\ud800"))  # type: ignore
 
     def test_fragment_fragment_bytes_invalid(self):
-        assert ndjson.dumps(ndjson.Fragment(b"\\ud800")) == b"\\ud800"
+        assert nbjson.dumps(nbjson.Fragment(b"\\ud800")) == b"\\ud800"
 
     def test_fragment_fragment_none(self):
-        with pytest.raises(ndjson.JSONEncodeError):
-            ndjson.dumps([ndjson.Fragment(None)])  # type: ignore
+        with pytest.raises(nbjson.JSONEncodeError):
+            nbjson.dumps([nbjson.Fragment(None)])  # type: ignore
 
     def test_fragment_fragment_args_zero(self):
         with pytest.raises(TypeError):
-            ndjson.dumps(ndjson.Fragment())
+            nbjson.dumps(nbjson.Fragment())
 
     def test_fragment_fragment_args_two(self):
         with pytest.raises(TypeError):
-            ndjson.dumps(ndjson.Fragment(b"{}", None))  # type: ignore
+            nbjson.dumps(nbjson.Fragment(b"{}", None))  # type: ignore
 
     def test_fragment_fragment_keywords(self):
         with pytest.raises(TypeError):
-            ndjson.dumps(ndjson.Fragment(contents=b"{}"))  # type: ignore
+            nbjson.dumps(nbjson.Fragment(contents=b"{}"))  # type: ignore
 
     def test_fragment_fragment_arg_and_keywords(self):
         with pytest.raises(TypeError):
-            ndjson.dumps(ndjson.Fragment(b"{}", contents=b"{}"))  # type: ignore
+            nbjson.dumps(nbjson.Fragment(b"{}", contents=b"{}"))  # type: ignore
 
 
 @pytest.mark.skipif(pd is None, reason="pandas is not installed")
@@ -121,12 +121,12 @@ class TestFragmentPandas:
 
         def default(value):
             if isinstance(value, pd.DataFrame):
-                return ndjson.Fragment(value.to_json(orient="records"))
+                return nbjson.Fragment(value.to_json(orient="records"))
             raise TypeError
 
         val = pd.DataFrame({"foo": [1, 2, 3], "bar": [4, 5, 6]})
         assert (
-            ndjson.dumps({"data": val}, default=default)
+            nbjson.dumps({"data": val}, default=default)
             == b'{"data":[{"foo":1,"bar":4},{"foo":2,"bar":5},{"foo":3,"bar":6}]}'
         )
 
@@ -135,7 +135,7 @@ class TestFragmentPandas:
 class TestFragmentParsing:
     def _run_test(self, filename: str):
         data = read_fixture_bytes(filename, "parsing")
-        ndjson.dumps(ndjson.Fragment(data))
+        nbjson.dumps(nbjson.Fragment(data))
 
     def test_fragment_y_array_arraysWithSpace(self):
         self._run_test("y_array_arraysWithSpaces.json")
