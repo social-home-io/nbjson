@@ -52,7 +52,33 @@ orjson/meteorjson on random documents.
 
 ## Performance
 
-<!-- BENCH -->
+`dumps` and `loads` are registered as raw `METH_FASTCALL` / `METH_O`
+functions, so a call costs the same as orjson's — nanobind owns only the
+build and the module object, not the hot path. Floats use
+[zmij](https://github.com/vitaut/zmij); strings are escaped with NEON /
+SSE2; parsing is yyjson.
+
+One run on an aarch64 Linux machine (GCC 14), time relative to orjson
+3.13.0, lower is faster:
+
+| case | nbjson / orjson |
+|---|---|
+| loads twitter.json | 1.08× |
+| dumps twitter.json | 0.83× |
+| loads github.json | 0.91× |
+| dumps github.json | 0.79× |
+| loads citm_catalog.json | 0.94× |
+| dumps citm_catalog.json | 0.95× |
+| loads canada.json | 1.03× |
+| dumps canada.json | 0.76× |
+| dumps small dict | 0.83× |
+| loads small dict | 0.86× |
+| dumps 100 dataclasses | 0.99× |
+| dumps sorted + indent twitter | 1.09× |
+| dumps numpy 512×512 f64 | 0.68× |
+| **geometric mean** | **0.89×** |
+
+Numbers vary by machine and are noisy; measure on your own hardware.
 
 Run it yourself: `python bench/bench.py` (needs `orjson`, `meteorjson`
 and `numpy` installed; run outside the source tree).
