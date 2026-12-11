@@ -1,0 +1,63 @@
+cmake_minimum_required(VERSION 3.24)
+project(ndjson LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release)
+endif()
+
+find_package(Python 3.12 COMPONENTS Interpreter Development.Module REQUIRED)
+
+execute_process(
+    COMMAND "${Python_EXECUTABLE}" -m nanobind --cmake_dir
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    OUTPUT_VARIABLE NB_DIR
+    RESULT_VARIABLE NB_DIR_RESULT
+)
+if(NOT NB_DIR_RESULT EQUAL 0)
+    message(FATAL_ERROR "Could not locate nanobind's CMake package via "
+        "'${Python_EXECUTABLE} -m nanobind --cmake_dir'.")
+endif()
+list(APPEND CMAKE_PREFIX_PATH "${NB_DIR}")
+find_package(nanobind CONFIG REQUIRED)
+
+# --- yyjson (upstream, unmodified; see vendor/yyjson/VERSION) ----------------
+add_library(yyjson STATIC vendor/yyjson/yyjson.c)
+target_include_directories(yyjson PUBLIC vendor/yyjson)
+target_compile_definitions(yyjson PRIVATE
+    YYJSON_DISABLE_WRITER=1
+    YYJSON_DISABLE_UTILS=1
+    YYJSON_DISABLE_INCR_READER=1
+    YYJSON_DISABLE_NON_STANDARD=1
+    YYJSON_READER_DEPTH_LIMIT=1024
+)
+if(NOT MSVC)
+    target_compile_options(yyjson PRIVATE -O3)
+endif()
+
+# --- extension -----------------------------------------------------------------
+nanobind_add_module(
+    _ndjson
+    NB_STATIC LTO
+    csrc/module.cpp
+    csrc/serialize.cpp
+    csrc/deserialize.cpp
+    csrc/numpy.cpp
+    csrc/fragment.cpp
+    vendor/zmij/zmij.cc
+)
+target_link_libraries(_ndjson PRIVATE yyjson)
+# zmij (float -> shortest decimal), header-only use; see vendor/zmij/VERSION
+target_include_directories(_ndjson PRIVATE vendor/zmij)
+if(DEFINED SKBUILD_PROJECT_VERSION)
+    target_compile_definitions(_ndjson PRIVATE
+        NDJSON_VERSION="${SKBUILD_PROJECT_VERSION_FULL}")
+endif()
+if(NOT MSVC)
+    target_compile_options(_ndjson PRIVATE -O3 -Wall -Wextra -Wno-missing-field-initializers)
+endif()
+
+install(TARGETS _ndjson LIBRARY DESTINATION ndjson)

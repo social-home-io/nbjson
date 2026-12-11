@@ -1,0 +1,53 @@
+[build-system]
+requires = ["scikit-build-core>=0.10", "setuptools-scm>=8,<9", "nanobind>=2.1"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "ndjson"
+dynamic = ["version"]
+description = "Fast, correct JSON library compatible with orjson, written in C++ with nanobind"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MPL-2.0" }
+authors = [{ name = "Pascal Vizeli" }]
+keywords = ["fast", "json", "orjson", "dataclass", "datetime", "numpy", "rfc", "8259"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)",
+    "Programming Language :: C++",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=8", "faker", "pytz", "python-dateutil", "numpy"]
+bench = ["orjson", "pytest-benchmark"]
+
+[project.urls]
+Homepage = "https://github.com/social-home-io/ndjson"
+Issues = "https://github.com/social-home-io/ndjson/issues"
+
+[tool.scikit-build]
+minimum-version = "0.10"
+build-dir = "build/{wheel_tag}"
+cmake.version = ">=3.24"
+ninja.make-fallback = true
+wheel.packages = ["src/ndjson"]
+editable.mode = "redirect"
+editable.rebuild = true
+metadata.version.provider = "scikit_build_core.metadata.setuptools_scm"
+sdist.exclude = ["build", "dist", ".venv", "bench/results"]
+
+[tool.setuptools_scm]
+fallback_version = "0.0.0"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra"]
