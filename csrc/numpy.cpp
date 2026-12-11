@@ -198,6 +198,20 @@ void civil_from_days(int64_t z, int64_t &y, unsigned &m, unsigned &d) {
     if (m <= 2) ++y;
 }
 
+// a * b into *out, true on signed overflow. MSVC has no __builtin.
+ND_INLINE bool mul_ovf(int64_t a, int64_t b, int64_t *out) {
+#if defined(__GNUC__) || defined(__clang__)
+    return __builtin_mul_overflow(a, b, out);
+#else
+    // b is a small positive constant here, but keep it general.
+    if (b != 0) {
+        if (a > INT64_MAX / b || a < INT64_MIN / b) return true;
+    }
+    *out = a * b;
+    return false;
+#endif
+}
+
 enum class DtErr { Ok, Unsupported, Unrepresentable };
 
 DtErr to_civil(Unit unit, int64_t val, Civil &c) {
@@ -218,22 +232,22 @@ DtErr to_civil(Unit unit, int64_t val, Civil &c) {
             return DtErr::Ok;
         }
         case Unit::Weeks:
-            if (__builtin_mul_overflow(val, int64_t{7 * 86400}, &secs)) {
+            if (mul_ovf(val, int64_t{7 * 86400}, &secs)) {
                 return DtErr::Unrepresentable;
             }
             break;
         case Unit::Days:
-            if (__builtin_mul_overflow(val, int64_t{86400}, &secs)) {
+            if (mul_ovf(val, int64_t{86400}, &secs)) {
                 return DtErr::Unrepresentable;
             }
             break;
         case Unit::Hours:
-            if (__builtin_mul_overflow(val, int64_t{3600}, &secs)) {
+            if (mul_ovf(val, int64_t{3600}, &secs)) {
                 return DtErr::Unrepresentable;
             }
             break;
         case Unit::Minutes:
-            if (__builtin_mul_overflow(val, int64_t{60}, &secs)) {
+            if (mul_ovf(val, int64_t{60}, &secs)) {
                 return DtErr::Unrepresentable;
             }
             break;

@@ -24,7 +24,7 @@ endif()
 list(APPEND CMAKE_PREFIX_PATH "${NB_DIR}")
 find_package(nanobind CONFIG REQUIRED)
 
-# --- yyjson (upstream, unmodified; see vendor/yyjson/VERSION) ----------------
+# --- yyjson (upstream, unmodified; see vendor/yyjson/VERSION.txt) ----------------
 add_library(yyjson STATIC vendor/yyjson/yyjson.c)
 target_include_directories(yyjson PUBLIC vendor/yyjson)
 target_compile_definitions(yyjson PRIVATE
@@ -60,7 +60,7 @@ nanobind_add_module(
     vendor/zmij/zmij.cc
 )
 target_link_libraries(_nbjson PRIVATE yyjson)
-# zmij (float -> shortest decimal), header-only use; see vendor/zmij/VERSION
+# zmij (float -> shortest decimal), header-only use; see vendor/zmij/VERSION.txt
 target_include_directories(_nbjson PRIVATE vendor/zmij)
 if(DEFINED SKBUILD_PROJECT_VERSION)
     target_compile_definitions(_nbjson PRIVATE

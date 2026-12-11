@@ -49,9 +49,17 @@ jobs:
       - name: Test under sanitizers
         env:
           ASAN_OPTIONS: detect_leaks=0
+        # The RSS-growth tests (test_memory.py) and the RLIMIT_AS allocation
+        # tests cannot run under ASan: ASan intercepts the allocator and
+        # aborts with its own out-of-memory before std::bad_alloc / MemoryError
+        # can surface. They run on the normal matrix above.
         run: |
           export LD_PRELOAD="$(gcc -print-file-name=libasan.so) $(gcc -print-file-name=libubsan.so)"
-          python -m pytest -q -p no:cacheprovider
+          python -m pytest -q -p no:cacheprovider \
+            --deselect tests/test_memory.py \
+            --deselect "tests/test_numpy.py::TestNumpy::test_numpy_array_float64_allocation_error" \
+            --deselect "tests/test_security.py::test_allocation_failure_raises[OPT_SORT_KEYS]" \
+            --deselect "tests/test_security.py::test_allocation_failure_raises[OPT_NON_STR_KEYS]"
 
   bench:
     name: Benchmark vs orjson
