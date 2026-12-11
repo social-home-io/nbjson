@@ -494,7 +494,7 @@ Py_ssize_t char_pos(const char *data, size_t pos) {
 
 }  // namespace
 
-PyObject *loads(PyObject *, PyObject *obj) {
+static PyObject *loads_inner(PyObject *obj) {
     const char *data;
     Py_ssize_t len;
     Py_buffer view{};
@@ -579,6 +579,17 @@ PyObject *loads(PyObject *, PyObject *obj) {
     }
     if (have_view) PyBuffer_Release(&view);
     return result;
+}
+
+PyObject *loads(PyObject *, PyObject *obj) {
+    // The iterative builder uses a std::vector frame stack for documents
+    // nested beyond its inline capacity. loads is a plain C function, so a
+    // std::bad_alloc must not unwind into CPython; surface MemoryError.
+    try {
+        return loads_inner(obj);
+    } catch (const std::bad_alloc &) {
+        return PyErr_NoMemory();
+    }
 }
 
 }  // namespace nbjson

@@ -326,6 +326,18 @@ struct KeyItem {
     PyObject *value;
 };
 
+// Holds a strong reference for its lifetime, so Python code run during
+// serialization (a default= callback, a __dict__ / value / utcoffset
+// property, __getattribute__) cannot free an object the serializer is
+// still walking through a borrowed pointer.
+struct Keepalive {
+    PyObject *p;
+    explicit Keepalive(PyObject *op) : p(op) { Py_INCREF(op); }
+    ~Keepalive() { Py_DECREF(p); }
+    Keepalive(const Keepalive &) = delete;
+    Keepalive &operator=(const Keepalive &) = delete;
+};
+
 void sort_items(std::vector<KeyItem> &items) {
     std::sort(items.begin(), items.end(),
               [](const KeyItem &a, const KeyItem &b) { return a.key < b.key; });
@@ -568,6 +580,10 @@ class Serializer {
             return true;
         }
         recursion_++;
+        // Keep the container alive for the whole loop: a default() callback
+        // can drop the outer reference to it (e.g. outer.clear()), and then
+        // get(op, i) would read freed memory.
+        Keepalive guard(op);
         if (!open('[', static_cast<size_t>(n))) return false;
         // Re-read the size every step: a default() callback may shrink
         // the list while we iterate.
@@ -614,6 +630,8 @@ class Serializer {
     }
 
     bool write_dict_generic(PyObject *op) {
+        // Keep the dict alive across value() callbacks that may clear it.
+        Keepalive guard(op);
         if (!open('{', static_cast<size_t>(PyDict_GET_SIZE(op)))) return false;
         Py_ssize_t pos = 0;
         PyObject *key, *value_obj;
@@ -645,9 +663,26 @@ class Serializer {
         return close('}');
     }
 
+    // Decrefs every reference it holds when it goes out of scope. Used to
+    // own the keys and values collected from a dict so that a callback run
+    // from write_items() (which calls value()) cannot free them by clearing
+    // the dict while we still read their bytes / serialize them.
+    struct Held {
+        std::vector<PyObject *> refs;
+        ~Held() {
+            for (PyObject *p : refs) Py_DECREF(p);
+        }
+        void keep(PyObject *p) {
+            Py_INCREF(p);
+            refs.push_back(p);
+        }
+    };
+
     bool write_dict_sorted(PyObject *op) {
         std::vector<KeyItem> items;
         items.reserve(static_cast<size_t>(PyDict_GET_SIZE(op)));
+        Held held;
+        held.refs.reserve(static_cast<size_t>(PyDict_GET_SIZE(op)) * 2);
         Py_ssize_t pos = 0;
         PyObject *key, *value;
         while (PyDict_Next(op, &pos, &key, &value)) {
@@ -657,6 +692,10 @@ class Serializer {
             Py_ssize_t n;
             const char *s = str_utf8(key, &n);
             if (s == nullptr) return fail(SerError::InvalidStr);
+            // Own the key string (its bytes back the string_view) and the
+            // value, so neither is freed if write_items' value() clears op.
+            held.keep(key);
+            held.keep(value);
             items.push_back({std::string_view(s, static_cast<size_t>(n)),
                              value});
         }
@@ -670,9 +709,15 @@ class Serializer {
         owned.reserve(static_cast<size_t>(PyDict_GET_SIZE(op)));
         std::vector<KeyItem> items;
         items.reserve(static_cast<size_t>(PyDict_GET_SIZE(op)));
+        Held held;
+        held.refs.reserve(static_cast<size_t>(PyDict_GET_SIZE(op)));
         Py_ssize_t pos = 0;
         PyObject *key, *value;
         while (PyDict_Next(op, &pos, &key, &value)) {
+            // Own the value before key_to_string may run Python (an enum or
+            // datetime key's getter can clear op, freeing the values we have
+            // already collected as borrowed pointers).
+            held.keep(value);
             owned.emplace_back();
             if (!key_to_string(key, kopts, owned.back())) return false;
             items.push_back({std::string_view(), value});
@@ -731,13 +776,17 @@ class Serializer {
                 if (!write_uuid(b, key)) return fail(SerError::UuidInvalid);
                 break;
             case ObType::Enum: {
+                // An enum whose .value returns itself would recurse forever.
+                if (recursion_ >= 254) return fail(SerError::RecursionLimit);
                 PyObject *value = PyObject_GetAttr(key, G.str_value);
                 if (value == nullptr) {
                     return fail_msg(SerError::UnsupportedType,
                                     PyUnicode_FromString(
                                         "enum value getter failed"));
                 }
+                recursion_++;
                 bool ok = key_to_string(value, kopts, out);
+                recursion_--;
                 Py_DECREF(value);
                 return ok;
             }
@@ -819,12 +868,17 @@ class Serializer {
     }
 
     bool write_enum(PyObject *op) {
+        // An enum whose .value returns itself (or cycles) would recurse
+        // forever and exhaust the stack.
+        if (recursion_ >= 254) return fail(SerError::RecursionLimit);
         PyObject *value = PyObject_GetAttr(op, G.str_value);
         if (value == nullptr) {
             return fail_msg(SerError::UnsupportedType,
                             PyUnicode_FromString("enum value getter failed"));
         }
+        recursion_++;
         bool ok = serialize(value);
+        recursion_--;
         Py_DECREF(value);
         return ok;
     }
@@ -832,6 +886,9 @@ class Serializer {
     bool write_dataclass(PyObject *op) {
         recursion_++;
         if (recursion_ == 255) return fail(SerError::RecursionLimit);
+        // A __dict__ property can drop the outer reference to op (freeing it)
+        // before we finish reading it; hold op for the whole method.
+        Keepalive guard(op);
         PyObject *dict = PyObject_GetAttr(op, G.str_dict);
         bool ok;
         if (dict == nullptr) {
@@ -894,6 +951,11 @@ class Serializer {
             w.put("{}", 2);
             return true;
         }
+        // __getattribute__ (below) can clear the class's __dataclass_fields__
+        // or drop the last reference to op mid-iteration; hold both, and the
+        // current attr, so their bytes stay valid while we use them.
+        Keepalive guard_op(op);
+        Keepalive guard_fields(fields);
         if (!open('{', static_cast<size_t>(PyDict_GET_SIZE(fields)))) {
             return false;
         }
@@ -916,6 +978,7 @@ class Serializer {
             if (n > 0 && s[0] == '_') continue;
             if (!item_sep(first)) return false;
             first = false;
+            Keepalive guard_attr(attr);  // s points into attr's storage
             PyObject *value = PyObject_GetAttr(op, attr);
             if (value == nullptr) {
                 return fail_msg(SerError::UnsupportedType,
@@ -938,6 +1001,9 @@ class Serializer {
             return fail(SerError::DefaultRecursionLimit);
         }
         default_calls_++;
+        // The callback may drop the outer reference to op; hold it so the
+        // error path (unserializable_msg reads Py_TYPE(op)) stays valid.
+        Keepalive guard(op);
         PyObject *res = PyObject_CallOneArg(default_, op);
         if (res == nullptr) {
             return fail_msg(SerError::UnsupportedType, unserializable_msg(op));
@@ -1058,12 +1124,26 @@ ND_COLD PyObject *raise_args(const char *msg) {
 }
 
 template <bool Pretty>
-PyObject *run(PyObject *obj, PyObject *default_fn, Opt opts) {
+PyObject *run_inner(PyObject *obj, PyObject *default_fn, Opt opts) {
     Serializer<Pretty> s(opts, default_fn);
     if (!s.serialize(obj)) return raise_dumps(s.err, s.err_msg);
     PyObject *out = s.w.finish((opts & opt::APPEND_NEWLINE) != 0, s.err);
     if (out == nullptr) return raise_dumps(s.err, nullptr);
     return out;
+}
+
+template <bool Pretty>
+PyObject *run(PyObject *obj, PyObject *default_fn, Opt opts) {
+    // The serializer uses std::vector / std::string for sorted and non-str
+    // keys. dumps is a plain C function, so a std::bad_alloc must not unwind
+    // into CPython: turn it into JSONEncodeError with a MemoryError cause,
+    // like the writer's own allocation failures.
+    try {
+        return run_inner<Pretty>(obj, default_fn, opts);
+    } catch (const std::bad_alloc &) {
+        PyErr_NoMemory();
+        return raise_dumps(SerError::AllocationFailed, nullptr);
+    }
 }
 
 bool kw_is(PyObject *kw, PyObject *name) {
