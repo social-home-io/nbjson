@@ -37,6 +37,13 @@ PyTypeObject *lookup(PyObject *mod, const char *name) {
         PyErr_Clear();
         return nullptr;
     }
+    // A monkeypatched or fake numpy module could expose a non-type under this
+    // name; never treat it as a type. (The scalar readers additionally bounds-
+    // check the instance layout before reading the value past PyObject_HEAD.)
+    if (!PyType_Check(o)) {
+        Py_DECREF(o);
+        return nullptr;
+    }
     // Kept for the life of the process, like orjson's NUMPY_TYPES.
     return reinterpret_cast<PyTypeObject *>(o);
 }
@@ -182,7 +189,16 @@ inline int64_t floor_div(int64_t a, int64_t b) {
     return q;
 }
 
-inline int64_t floor_mod(int64_t a, int64_t b) { return a - floor_div(a, b) * b; }
+inline int64_t floor_mod(int64_t a, int64_t b) {
+    // Do the whole `a - floor_div(a, b) * b` in unsigned: for a datetime64
+    // NaT value (INT64_MIN) both the product and the subtraction overflow a
+    // signed int64 (UB). Unsigned arithmetic wraps with defined behaviour to
+    // the same two's-complement bit pattern, so the result is unchanged for
+    // every in-range value.
+    uint64_t prod =
+        static_cast<uint64_t>(floor_div(a, b)) * static_cast<uint64_t>(b);
+    return static_cast<int64_t>(static_cast<uint64_t>(a) - prod);
+}
 
 // Howard Hinnant's civil_from_days.
 void civil_from_days(int64_t z, int64_t &y, unsigned &m, unsigned &d) {
@@ -517,35 +533,55 @@ Status write_scalar(BytesWriter &w, PyObject *op, Opt opts,
                     PyObject *&err_msg) {
     const Types &t = types();
     PyTypeObject *tp = Py_TYPE(op);
+    // A fake numpy could register a scalar type whose instances are smaller
+    // than the value we read past PyObject_HEAD; refuse to read out of bounds.
+    auto fits = [tp](size_t need) {
+        return tp->tp_basicsize >= static_cast<Py_ssize_t>(need);
+    };
+#define ND_SCALAR_FITS(V)                     \
+    if (!fits(sizeof(Scalar<V>))) return Status::Malformed
     if (tp == t.float64) {
+        ND_SCALAR_FITS(double);
         put_float(w, reinterpret_cast<Scalar<double> *>(op)->value);
     } else if (tp == t.float32) {
+        ND_SCALAR_FITS(float);
         put_float(w, reinterpret_cast<Scalar<float> *>(op)->value);
     } else if (tp == t.float16) {
+        ND_SCALAR_FITS(uint16_t);
         put_float(w, f16_to_f32(reinterpret_cast<Scalar<uint16_t> *>(op)->value));
     } else if (tp == t.int64) {
+        ND_SCALAR_FITS(int64_t);
         w.advance(write_i64(w.cur(), reinterpret_cast<Scalar<int64_t> *>(op)->value));
     } else if (tp == t.int32) {
+        ND_SCALAR_FITS(int32_t);
         w.advance(write_i64(w.cur(), reinterpret_cast<Scalar<int32_t> *>(op)->value));
     } else if (tp == t.int16) {
+        ND_SCALAR_FITS(int16_t);
         w.advance(write_i64(w.cur(), reinterpret_cast<Scalar<int16_t> *>(op)->value));
     } else if (tp == t.int8) {
+        ND_SCALAR_FITS(int8_t);
         w.advance(write_i64(w.cur(), reinterpret_cast<Scalar<int8_t> *>(op)->value));
     } else if (tp == t.uint64) {
+        ND_SCALAR_FITS(uint64_t);
         w.advance(write_u64(w.cur(), reinterpret_cast<Scalar<uint64_t> *>(op)->value));
     } else if (tp == t.uint32) {
+        ND_SCALAR_FITS(uint32_t);
         w.advance(write_u64(w.cur(), reinterpret_cast<Scalar<uint32_t> *>(op)->value));
     } else if (tp == t.uint16) {
+        ND_SCALAR_FITS(uint16_t);
         w.advance(write_u64(w.cur(), reinterpret_cast<Scalar<uint16_t> *>(op)->value));
     } else if (tp == t.uint8) {
+        ND_SCALAR_FITS(uint8_t);
         w.advance(write_u64(w.cur(), reinterpret_cast<Scalar<uint8_t> *>(op)->value));
     } else if (tp == t.bool_) {
+        ND_SCALAR_FITS(uint8_t);
         if (reinterpret_cast<Scalar<uint8_t> *>(op)->value) {
             w.put("true", 4);
         } else {
             w.put("false", 5);
         }
     } else if (tp == t.datetime64) {
+        ND_SCALAR_FITS(int64_t);
         Unit unit = unit_of(op);
         int64_t v = reinterpret_cast<Scalar<int64_t> *>(op)->value;
         Civil c;
@@ -553,6 +589,7 @@ Status write_scalar(BytesWriter &w, PyObject *op, Opt opts,
         if (e != DtErr::Ok) return datetime_error(e, unit, v, err_msg);
         write_civil(w, c, opts);
     }
+#undef ND_SCALAR_FITS
     return Status::Ok;
 }
 
