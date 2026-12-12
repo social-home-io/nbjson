@@ -135,12 +135,18 @@ bool datetime_offset(PyObject *dt, Offset &off) {
     Py_INCREF(dt);
     Py_INCREF(tzinfo);
     PyObject *delta = nullptr;
+    // nd_hasattr returns -1 when a tzinfo __getattr__ raises something other
+    // than AttributeError. The `rc == 0 &&` guards stop probing once that
+    // happens so we never call back into Python with a pending exception; the
+    // delta == nullptr path below then clears it and reports the timezone as
+    // unsupported, exactly as for a tzinfo we do not recognise.
+    int rc = 0;
     if (Py_TYPE(tzinfo) == G.tzinfo_type) {
         delta = PyObject_CallMethodOneArg(tzinfo, G.str_utcoffset, dt);
-    } else if (nd_hasattr(tzinfo, G.str_convert) == 1) {
+    } else if ((rc = nd_hasattr(tzinfo, G.str_convert)) == 1) {
         // pendulum
         delta = PyObject_CallMethodNoArgs(dt, G.str_utcoffset);
-    } else if (nd_hasattr(tzinfo, G.str_normalize) == 1) {
+    } else if (rc == 0 && (rc = nd_hasattr(tzinfo, G.str_normalize)) == 1) {
         // pytz
         PyObject *norm =
             PyObject_CallMethodOneArg(tzinfo, G.str_normalize, dt);
@@ -148,7 +154,7 @@ bool datetime_offset(PyObject *dt, Offset &off) {
             delta = PyObject_CallMethodNoArgs(norm, G.str_utcoffset);
             Py_DECREF(norm);
         }
-    } else if (nd_hasattr(tzinfo, G.str_dst) == 1) {
+    } else if (rc == 0 && (rc = nd_hasattr(tzinfo, G.str_dst)) == 1) {
         // dateutil, arrow, zoneinfo, datetime.timezone
         delta = PyObject_CallMethodOneArg(tzinfo, G.str_utcoffset, dt);
     }
@@ -585,9 +591,12 @@ class Serializer {
         // get(op, i) would read freed memory.
         Keepalive guard(op);
         if (!open('[', static_cast<size_t>(n))) return false;
-        // Re-read the size every step: a default() callback may shrink
-        // the list while we iterate.
-        for (Py_ssize_t i = 0; i < size(op); ++i) {
+        // Bound the walk by the length snapshot `n` so a callback that *grows*
+        // the container (e.g. default() appending on every call) cannot loop
+        // unboundedly — orjson snapshots the length too. Re-read the current
+        // size as well so a callback that *shrinks* the container never makes
+        // get(op, i) read a freed slot.
+        for (Py_ssize_t i = 0; i < n && i < size(op); ++i) {
             if (!item_sep_value(i == 0)) return false;
             if (!value(get(op, i))) return false;
         }
@@ -710,13 +719,19 @@ class Serializer {
         std::vector<KeyItem> items;
         items.reserve(static_cast<size_t>(PyDict_GET_SIZE(op)));
         Held held;
-        held.refs.reserve(static_cast<size_t>(PyDict_GET_SIZE(op)));
+        held.refs.reserve(static_cast<size_t>(PyDict_GET_SIZE(op)) * 2);
+        // Keep the dict object alive for the whole collection loop: an enum /
+        // datetime / uuid key's getter (run from key_to_string) can drop the
+        // last outer reference to op, after which the next PyDict_Next() would
+        // read freed memory.
+        Keepalive guard(op);
         Py_ssize_t pos = 0;
         PyObject *key, *value;
         while (PyDict_Next(op, &pos, &key, &value)) {
-            // Own the value before key_to_string may run Python (an enum or
-            // datetime key's getter can clear op, freeing the values we have
-            // already collected as borrowed pointers).
+            // Own the key and the value before key_to_string may run Python:
+            // an enum or datetime key's getter can clear op, freeing both the
+            // current key and the values already collected as borrowed ptrs.
+            held.keep(key);
             held.keep(value);
             owned.emplace_back();
             if (!key_to_string(key, kopts, owned.back())) return false;
@@ -806,6 +821,14 @@ class Serializer {
 
     // ---- unlikely types
     ND_NOINLINE bool serialize_unlikely(PyObject *op) {
+        // Classifying this element can run arbitrary Python before any write
+        // handler holds it: type_dict_contains() may fire a hostile __eq__
+        // (a type-dict key whose hash collides with "__dataclass_fields__"),
+        // and the first OPT_SERIALIZE_NUMPY use imports numpy (import hooks +
+        // a GIL switch). Either can drop the last reference to this still-
+        // borrowed list/dict element and free it, after which the write
+        // handler below would use freed memory. Hold it across both.
+        Keepalive guard(op);
         switch (obtype_unlikely(Py_TYPE(op), opts_)) {
             case ObType::List: return write_list(op);
             case ObType::Dict: return write_dict(op);
@@ -963,6 +986,12 @@ class Serializer {
         PyObject *attr, *field;
         bool first = true;
         while (PyDict_Next(fields, &pos, &attr, &field)) {
+            // field.__getattribute__ (the GetAttr below) and ftype's __del__
+            // (the DECREF below) run Python that can clear `fields`, freeing
+            // this borrowed key/value pair while we still read them (`s` ends
+            // up pointing into attr's storage). Own both before any of it runs.
+            Keepalive guard_attr(attr);
+            Keepalive guard_field(field);
             PyObject *ftype = PyObject_GetAttr(field, G.str_field_type);
             if (ftype == nullptr) {
                 PyErr_Clear();
@@ -978,7 +1007,6 @@ class Serializer {
             if (n > 0 && s[0] == '_') continue;
             if (!item_sep(first)) return false;
             first = false;
-            Keepalive guard_attr(attr);  // s points into attr's storage
             PyObject *value = PyObject_GetAttr(op, attr);
             if (value == nullptr) {
                 return fail_msg(SerError::UnsupportedType,
@@ -1225,6 +1253,14 @@ PyTypeObject *type_from(const char *module, const char *name) {
 // Called once from module init. The datetime C-API pointer is per
 // translation unit, which is why this lives next to its users.
 bool init_globals() {
+    // Init-once guard: G holds process-global borrowed/owned references.
+    // A second run (module re-import after a sys.modules purge, or a
+    // legacy shared-GIL subinterpreter re-running module init) would
+    // overwrite every G.* slot without releasing the old reference and
+    // could store objects from the wrong interpreter. Run the body once.
+    static bool initialized = false;
+    if (initialized) return true;
+
     PyDateTime_IMPORT;
     if (PyDateTimeAPI == nullptr) return false;
     G.datetime_type = PyDateTimeAPI->DateTimeType;
@@ -1274,8 +1310,12 @@ bool init_globals() {
         "nbjson.JSONDecodeError", reinterpret_cast<PyObject *>(base), nullptr);
     Py_DECREF(base);
     G.fragment_type = create_fragment_type();
-    return G.JSONDecodeError != nullptr && G.fragment_type != nullptr &&
-           !PyErr_Occurred();
+    if (G.JSONDecodeError == nullptr || G.fragment_type == nullptr ||
+        PyErr_Occurred()) {
+        return false;
+    }
+    initialized = true;
+    return true;
 }
 
 }  // namespace nbjson
