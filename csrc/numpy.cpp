@@ -190,12 +190,14 @@ inline int64_t floor_div(int64_t a, int64_t b) {
 }
 
 inline int64_t floor_mod(int64_t a, int64_t b) {
-    // Compute the product unsigned: for a datetime64 NaT value (INT64_MIN)
-    // floor_div(a, b) * b overflows a signed int64 (UB). Unsigned multiply
-    // wraps with defined behaviour to the same bit pattern, so the masked
-    // result is unchanged.
-    return a - static_cast<int64_t>(static_cast<uint64_t>(floor_div(a, b)) *
-                                    static_cast<uint64_t>(b));
+    // Do the whole `a - floor_div(a, b) * b` in unsigned: for a datetime64
+    // NaT value (INT64_MIN) both the product and the subtraction overflow a
+    // signed int64 (UB). Unsigned arithmetic wraps with defined behaviour to
+    // the same two's-complement bit pattern, so the result is unchanged for
+    // every in-range value.
+    uint64_t prod =
+        static_cast<uint64_t>(floor_div(a, b)) * static_cast<uint64_t>(b);
+    return static_cast<int64_t>(static_cast<uint64_t>(a) - prod);
 }
 
 // Howard Hinnant's civil_from_days.
