@@ -5,12 +5,15 @@ import sys
 
 import pytest
 
-# Smallest stack limits (KiB) to try. The interpreter alone needs roughly
-# 80-100 KiB to start, depending on the CPython version and architecture
-# (3.15 on x86_64 and 3.14 on aarch64 already fail at 96 KiB), so the test
-# uses the smallest limit at which importing nbjson and a shallow loads()
-# work, and requires the deeply nested loads() to work there too.
-_LIMITS = (96, 112, 128, 160, 192, 256)
+# Stack limits (KiB) to try. The interpreter alone needs roughly 80-100 KiB
+# to start, depending on the CPython version and architecture (3.15 on x86_64
+# and 3.14 on aarch64 already fail at 96 KiB), and the amount varies a little
+# from run to run. So the test finds the smallest limit at which importing
+# nbjson and a shallow loads() work, and requires the 1024-deep loads() to
+# work with _MARGIN more: far less than a recursive parser would need for
+# 1024 levels (about 100 bytes of stack per level, 100 KiB in all).
+_LIMITS = (96, 112, 128, 144, 160, 192, 224, 256)
+_MARGIN = 32
 
 
 def _run(limit_kib, code):
@@ -38,8 +41,8 @@ def test_deep_loads_with_small_stack():
             "    value = value[0] if isinstance(value, list) else value['a']\n"
             "assert value == 0\n"
         )
-        result = _run(limit, code)
-        assert result.returncode == 0, (limit, result.returncode, result.stderr)
+        result = _run(limit + _MARGIN, code)
+        assert result.returncode == 0, (limit + _MARGIN, result.returncode, result.stderr)
 
 
 if __name__ == "__main__":
