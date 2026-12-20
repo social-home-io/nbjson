@@ -47,12 +47,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: pypa/cibuildwheel@v3.4
+      - uses: pypa/cibuildwheel@v4.4
         env:
           SETUPTOOLS_SCM_PRETEND_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           CIBW_ENVIRONMENT_PASS_LINUX: "SETUPTOOLS_SCM_PRETEND_VERSION"
           CIBW_ARCHS: ${{ matrix.arch }}
-          CIBW_BUILD: "cp312-* cp313-* cp314-*"
+          CIBW_BUILD: "cp312-* cp313-* cp314-* cp315-*"
           CIBW_TEST_REQUIRES: "pytest faker pytz python-dateutil"
           CIBW_TEST_COMMAND: "python -m pytest -q -p no:cacheprovider {project}/tests"
       - uses: actions/upload-artifact@v4

@@ -1,1 +1,4 @@
 vitaut/zmij v1.2 (vitaut-zmij-d1682cb)
+Patched with upstream 5b87a80 (vitaut/zmij#170): explicit sizes for the
+pow10_data arrays, so clang < 20 (Apple clang 17 / Xcode 16) can evaluate
+them in a constant expression.
