@@ -13,8 +13,8 @@ nbjson is a C++ re-implementation of orjson's Python API and behaviour.
   regression tests (tests/test_issue*.py, tests/test_numpy_*.py).
 - yyjson — Copyright (c) 2020 YaoYuan, MIT. Vendored unmodified in
   vendor/yyjson (version in vendor/yyjson/VERSION.txt).
-- zmij — Copyright (c) Victor Zverovich, MIT. Vendored unmodified in
-  vendor/zmij (version in vendor/zmij/VERSION.txt).
+- zmij — Copyright (c) Victor Zverovich, MIT. Vendored in vendor/zmij
+  (version and the one upstream patch applied in vendor/zmij/VERSION.txt).
 - Test fixtures in data/ come from orjson's repository (JSONTestSuite,
   JSON_checker, the Twitter / GitHub / citm_catalog / canada documents).
 
