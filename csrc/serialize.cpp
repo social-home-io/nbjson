@@ -240,14 +240,14 @@ char *write_datetime(char *out, PyObject *dt, Opt opts) {
             } else {
                 w.put('+');
             }
-            int minute = sec / 60;
-            int hour = minute / 60;
-            put_2digit(w, static_cast<unsigned>(hour));
+            // Round before splitting, so that 59 minutes and 30 seconds carry
+            // into the hour. RFC 3339 has no hour 24, so 23:59 is the largest
+            // offset.
+            int minute = (sec + 30) / 60;
+            if (minute > 23 * 60 + 59) minute = 23 * 60 + 59;
+            put_2digit(w, static_cast<unsigned>(minute / 60));
             w.put(':');
-            int minute_print = minute % 60;
-            int excess = sec - (minute_print * 60 + hour * 3600);
-            if (excess >= 30) minute_print += 1;
-            put_2digit(w, static_cast<unsigned>(minute_print));
+            put_2digit(w, static_cast<unsigned>(minute % 60));
         }
     }
     return w.p;

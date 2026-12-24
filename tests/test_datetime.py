@@ -910,3 +910,25 @@ class TestDateclassPassthrough:
             )
             == b'"Thu, 01 Jan 1970 00:00:00 GMT"'
         )
+
+
+@pytest.mark.parametrize(
+    ("seconds", "expected"),
+    [
+        (5 * 3600 + 59 * 60 + 29, "+05:59"),
+        (5 * 3600 + 59 * 60 + 30, "+06:00"),
+        (-(5 * 3600 + 59 * 60 + 29), "-05:59"),
+        (-(5 * 3600 + 59 * 60 + 30), "-06:00"),
+        (59 * 60 + 30, "+01:00"),
+        (5 * 3600 + 30 * 60 + 30, "+05:31"),
+        (86399, "+23:59"),
+        (-86399, "-23:59"),
+    ],
+)
+def test_datetime_offset_rounding_carries_into_hour(seconds, expected):
+    tz = datetime.timezone(datetime.timedelta(seconds=seconds))
+    value = datetime.datetime(2026, 1, 1, tzinfo=tz)
+    assert nbjson.dumps(value) == f'"2026-01-01T00:00:00{expected}"'.encode()
+    assert nbjson.dumps({value: 1}, option=nbjson.OPT_NON_STR_KEYS) == (
+        f'{{"2026-01-01T00:00:00{expected}":1}}'.encode()
+    )
