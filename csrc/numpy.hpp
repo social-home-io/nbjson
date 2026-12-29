@@ -25,8 +25,7 @@ struct ArrayFormat {
 bool is_scalar(PyTypeObject *tp);
 bool is_array(PyTypeObject *tp);
 
-Status write_scalar(BytesWriter &w, PyObject *op, Opt opts,
-                    PyObject *&err_msg);
+Status write_scalar(BytesWriter &w, PyObject *op, Opt opts, PyObject *&err_msg);
 Status write_array(BytesWriter &w, PyObject *op, Opt opts,
                    const ArrayFormat &fmt, PyObject *&err_msg, SerError &err);
 

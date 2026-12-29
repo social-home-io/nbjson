@@ -13,9 +13,11 @@ struct Fragment {
 };
 
 PyObject *fragment_new(PyTypeObject *type, PyObject *args, PyObject *kwds) {
-    if (PyTuple_GET_SIZE(args) != 1 || (kwds != nullptr && PyDict_GET_SIZE(kwds) != 0)) {
-        PyErr_SetString(PyExc_TypeError,
-                        "nbjson.Fragment() takes exactly 1 positional argument");
+    if (PyTuple_GET_SIZE(args) != 1 ||
+        (kwds != nullptr && PyDict_GET_SIZE(kwds) != 0)) {
+        PyErr_SetString(
+            PyExc_TypeError,
+            "nbjson.Fragment() takes exactly 1 positional argument");
         return nullptr;
     }
     auto *self = reinterpret_cast<Fragment *>(type->tp_alloc(type, 0));

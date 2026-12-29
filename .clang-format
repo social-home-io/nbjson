@@ -1,0 +1,8 @@
+# clang-format 23
+BasedOnStyle: Google
+IndentWidth: 4
+AccessModifierOffset: -2
+PointerAlignment: Right
+DerivePointerAlignment: false
+IncludeBlocks: Preserve
+AllowShortCaseLabelsOnASingleLine: true

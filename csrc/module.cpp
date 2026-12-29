@@ -17,7 +17,8 @@ namespace nb = nanobind;
 namespace {
 
 PyMethodDef nbjson_methods[] = {
-    {"dumps", reinterpret_cast<PyCFunction>(reinterpret_cast<void (*)()>(nbjson::dumps)),
+    {"dumps",
+     reinterpret_cast<PyCFunction>(reinterpret_cast<void (*)()>(nbjson::dumps)),
      METH_FASTCALL | METH_KEYWORDS,
      "dumps(obj, /, default=None, option=None)\n--\n\n"
      "Serialize Python objects to JSON."},
@@ -28,6 +29,7 @@ PyMethodDef nbjson_methods[] = {
 
 }  // namespace
 
+// NOLINTNEXTLINE(performance-unnecessary-value-param): the macro declares m
 NB_MODULE(_nbjson, m) {
     if (!nbjson::init_globals()) throw nb::python_error();
     if (PyModule_AddFunctions(m.ptr(), nbjson_methods) != 0) {
@@ -39,8 +41,8 @@ NB_MODULE(_nbjson, m) {
         nb::setattr(m.attr(name), "__module__", pkg);
     }
     m.attr("__version__") = NBJSON_VERSION;
-    m.attr("Fragment") = nb::handle(
-        reinterpret_cast<PyObject *>(nbjson::G.fragment_type));
+    m.attr("Fragment") =
+        nb::handle(reinterpret_cast<PyObject *>(nbjson::G.fragment_type));
     m.attr("JSONDecodeError") = nb::handle(nbjson::G.JSONDecodeError);
     m.attr("JSONEncodeError") = nb::handle(nbjson::G.JSONEncodeError);
 

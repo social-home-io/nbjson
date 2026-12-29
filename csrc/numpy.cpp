@@ -151,24 +151,37 @@ Unit unit_of(PyObject *op) {
         if (PyTuple_Check(el0) && PyTuple_GET_SIZE(el0) > 1) {
             PyObject *s = PyTuple_GET_ITEM(el0, 1);
             Py_ssize_t n;
-            const char *p =
-                PyUnicode_CheckExact(s) ? str_utf8(s, &n) : nullptr;
+            const char *p = PyUnicode_CheckExact(s) ? str_utf8(s, &n) : nullptr;
             if (p != nullptr && n >= 5) {
                 std::string u(p + 4, static_cast<size_t>(n - 5));
-                if (u == "Y") unit = Unit::Years;
-                else if (u == "M") unit = Unit::Months;
-                else if (u == "W") unit = Unit::Weeks;
-                else if (u == "D") unit = Unit::Days;
-                else if (u == "h") unit = Unit::Hours;
-                else if (u == "m") unit = Unit::Minutes;
-                else if (u == "s") unit = Unit::Seconds;
-                else if (u == "ms") unit = Unit::Milliseconds;
-                else if (u == "us") unit = Unit::Microseconds;
-                else if (u == "ns") unit = Unit::Nanoseconds;
-                else if (u == "ps") unit = Unit::Picoseconds;
-                else if (u == "fs") unit = Unit::Femtoseconds;
-                else if (u == "as") unit = Unit::Attoseconds;
-                else unit = Unit::Generic;
+                if (u == "Y")
+                    unit = Unit::Years;
+                else if (u == "M")
+                    unit = Unit::Months;
+                else if (u == "W")
+                    unit = Unit::Weeks;
+                else if (u == "D")
+                    unit = Unit::Days;
+                else if (u == "h")
+                    unit = Unit::Hours;
+                else if (u == "m")
+                    unit = Unit::Minutes;
+                else if (u == "s")
+                    unit = Unit::Seconds;
+                else if (u == "ms")
+                    unit = Unit::Milliseconds;
+                else if (u == "us")
+                    unit = Unit::Microseconds;
+                else if (u == "ns")
+                    unit = Unit::Nanoseconds;
+                else if (u == "ps")
+                    unit = Unit::Picoseconds;
+                else if (u == "fs")
+                    unit = Unit::Femtoseconds;
+                else if (u == "as")
+                    unit = Unit::Attoseconds;
+                else
+                    unit = Unit::Generic;
             }
         }
     }
@@ -337,24 +350,44 @@ Status datetime_error(DtErr e, Unit unit, int64_t val, PyObject *&err_msg) {
         err_msg = PyUnicode_FromFormat("unsupported numpy.datetime64 unit: %s",
                                        unit_name(unit));
     } else {
-        err_msg = PyUnicode_FromFormat("unrepresentable numpy.datetime64: %lld %s",
-                                       static_cast<long long>(val),
-                                       unit_name(unit));
+        err_msg =
+            PyUnicode_FromFormat("unrepresentable numpy.datetime64: %lld %s",
+                                 static_cast<long long>(val), unit_name(unit));
     }
     return Status::DatetimeError;
 }
 
 // ----------------------------------------------------------------- arrays
 
-enum class Kind { Bool, Datetime64, F16, F32, F64, I8, I16, I32, I64, U8, U16, U32, U64 };
+enum class Kind {
+    Bool,
+    Datetime64,
+    F16,
+    F32,
+    F64,
+    I8,
+    I16,
+    I32,
+    I64,
+    U8,
+    U16,
+    U32,
+    U64
+};
 
 bool find_kind(const ArrayInterface *a, Kind &k) {
     switch (a->typekind) {
         case 'b':
-            if (a->itemsize == 1) { k = Kind::Bool; return true; }
+            if (a->itemsize == 1) {
+                k = Kind::Bool;
+                return true;
+            }
             return false;
         case 'M':
-            if (a->itemsize == 8) { k = Kind::Datetime64; return true; }
+            if (a->itemsize == 8) {
+                k = Kind::Datetime64;
+                return true;
+            }
             return false;
         case 'f':
             switch (a->itemsize) {
@@ -438,19 +471,38 @@ struct ArrayWriter {
     Status item(const char *p) {
         switch (kind) {
             case Kind::Bool:
-                if (*p) w.put("true", 4); else w.put("false", 5);
+                if (*p)
+                    w.put("true", 4);
+                else
+                    w.put("false", 5);
                 break;
             case Kind::F64: put_float(w, load<double>(p)); break;
             case Kind::F32: put_float(w, load<float>(p)); break;
             case Kind::F16: put_float(w, f16_to_f32(load<uint16_t>(p))); break;
-            case Kind::I8: w.advance(write_i64(w.cur(), load<int8_t>(p))); break;
-            case Kind::I16: w.advance(write_i64(w.cur(), load<int16_t>(p))); break;
-            case Kind::I32: w.advance(write_i64(w.cur(), load<int32_t>(p))); break;
-            case Kind::I64: w.advance(write_i64(w.cur(), load<int64_t>(p))); break;
-            case Kind::U8: w.advance(write_u64(w.cur(), load<uint8_t>(p))); break;
-            case Kind::U16: w.advance(write_u64(w.cur(), load<uint16_t>(p))); break;
-            case Kind::U32: w.advance(write_u64(w.cur(), load<uint32_t>(p))); break;
-            case Kind::U64: w.advance(write_u64(w.cur(), load<uint64_t>(p))); break;
+            case Kind::I8:
+                w.advance(write_i64(w.cur(), load<int8_t>(p)));
+                break;
+            case Kind::I16:
+                w.advance(write_i64(w.cur(), load<int16_t>(p)));
+                break;
+            case Kind::I32:
+                w.advance(write_i64(w.cur(), load<int32_t>(p)));
+                break;
+            case Kind::I64:
+                w.advance(write_i64(w.cur(), load<int64_t>(p)));
+                break;
+            case Kind::U8:
+                w.advance(write_u64(w.cur(), load<uint8_t>(p)));
+                break;
+            case Kind::U16:
+                w.advance(write_u64(w.cur(), load<uint16_t>(p)));
+                break;
+            case Kind::U32:
+                w.advance(write_u64(w.cur(), load<uint32_t>(p)));
+                break;
+            case Kind::U64:
+                w.advance(write_u64(w.cur(), load<uint64_t>(p)));
+                break;
             case Kind::Datetime64: {
                 int64_t v = load<int64_t>(p);
                 Civil c;
@@ -477,7 +529,8 @@ struct ArrayWriter {
             // One reservation for the whole row, sized for the widest
             // possible item (meteorjson: reserve before writing).
             size_t per = inner + item_max_len() + 2;
-            if (static_cast<size_t>(n) > (BytesWriter::kMaxCapacity - 64) / per) {
+            if (static_cast<size_t>(n) >
+                (BytesWriter::kMaxCapacity - 64) / per) {
                 err = SerError::OutputTooLarge;
                 return Status::WriterError;
             }
@@ -536,9 +589,11 @@ Status write_scalar(BytesWriter &w, PyObject *op, Opt opts,
     // A fake numpy could register a scalar type whose instances are smaller
     // than the value we read past PyObject_HEAD; refuse to read out of bounds.
     auto fits = [tp](size_t need) {
+        // Py_TYPE is never null.
+        // NOLINTNEXTLINE(clang-analyzer-core.NullDereference)
         return tp->tp_basicsize >= static_cast<Py_ssize_t>(need);
     };
-#define ND_SCALAR_FITS(V)                     \
+#define ND_SCALAR_FITS(V) \
     if (!fits(sizeof(Scalar<V>))) return Status::Malformed
     if (tp == t.float64) {
         ND_SCALAR_FITS(double);
@@ -548,31 +603,40 @@ Status write_scalar(BytesWriter &w, PyObject *op, Opt opts,
         put_float(w, reinterpret_cast<Scalar<float> *>(op)->value);
     } else if (tp == t.float16) {
         ND_SCALAR_FITS(uint16_t);
-        put_float(w, f16_to_f32(reinterpret_cast<Scalar<uint16_t> *>(op)->value));
+        put_float(w,
+                  f16_to_f32(reinterpret_cast<Scalar<uint16_t> *>(op)->value));
     } else if (tp == t.int64) {
         ND_SCALAR_FITS(int64_t);
-        w.advance(write_i64(w.cur(), reinterpret_cast<Scalar<int64_t> *>(op)->value));
+        w.advance(
+            write_i64(w.cur(), reinterpret_cast<Scalar<int64_t> *>(op)->value));
     } else if (tp == t.int32) {
         ND_SCALAR_FITS(int32_t);
-        w.advance(write_i64(w.cur(), reinterpret_cast<Scalar<int32_t> *>(op)->value));
+        w.advance(
+            write_i64(w.cur(), reinterpret_cast<Scalar<int32_t> *>(op)->value));
     } else if (tp == t.int16) {
         ND_SCALAR_FITS(int16_t);
-        w.advance(write_i64(w.cur(), reinterpret_cast<Scalar<int16_t> *>(op)->value));
+        w.advance(
+            write_i64(w.cur(), reinterpret_cast<Scalar<int16_t> *>(op)->value));
     } else if (tp == t.int8) {
         ND_SCALAR_FITS(int8_t);
-        w.advance(write_i64(w.cur(), reinterpret_cast<Scalar<int8_t> *>(op)->value));
+        w.advance(
+            write_i64(w.cur(), reinterpret_cast<Scalar<int8_t> *>(op)->value));
     } else if (tp == t.uint64) {
         ND_SCALAR_FITS(uint64_t);
-        w.advance(write_u64(w.cur(), reinterpret_cast<Scalar<uint64_t> *>(op)->value));
+        w.advance(write_u64(w.cur(),
+                            reinterpret_cast<Scalar<uint64_t> *>(op)->value));
     } else if (tp == t.uint32) {
         ND_SCALAR_FITS(uint32_t);
-        w.advance(write_u64(w.cur(), reinterpret_cast<Scalar<uint32_t> *>(op)->value));
+        w.advance(write_u64(w.cur(),
+                            reinterpret_cast<Scalar<uint32_t> *>(op)->value));
     } else if (tp == t.uint16) {
         ND_SCALAR_FITS(uint16_t);
-        w.advance(write_u64(w.cur(), reinterpret_cast<Scalar<uint16_t> *>(op)->value));
+        w.advance(write_u64(w.cur(),
+                            reinterpret_cast<Scalar<uint16_t> *>(op)->value));
     } else if (tp == t.uint8) {
         ND_SCALAR_FITS(uint8_t);
-        w.advance(write_u64(w.cur(), reinterpret_cast<Scalar<uint8_t> *>(op)->value));
+        w.advance(
+            write_u64(w.cur(), reinterpret_cast<Scalar<uint8_t> *>(op)->value));
     } else if (tp == t.bool_) {
         ND_SCALAR_FITS(uint8_t);
         if (reinterpret_cast<Scalar<uint8_t> *>(op)->value) {
@@ -620,8 +684,7 @@ Status write_array(BytesWriter &w, PyObject *op, Opt opts,
         st = Status::UnsupportedDatatype;
     } else {
         Unit unit = kind == Kind::Datetime64 ? unit_of(op) : Unit::NaT;
-        ArrayWriter aw{w,    a,   kind,    unit, opts, fmt.pretty,
-                       err_msg, err};
+        ArrayWriter aw{w, a, kind, unit, opts, fmt.pretty, err_msg, err};
         st = aw.write(0, static_cast<const char *>(a->data), fmt.indent);
     }
     Py_DECREF(capsule);

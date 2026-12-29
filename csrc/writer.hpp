@@ -126,6 +126,8 @@ class BytesWriter {
             bytes_ = PyBytes_FromStringAndSize(nullptr,
                                                static_cast<Py_ssize_t>(cap));
             if (bytes_ != nullptr) {
+                // The first `used` bytes were written, if any.
+                // NOLINTNEXTLINE(clang-analyzer-unix.cstring.UninitializedRead)
                 std::memcpy(PyBytes_AS_STRING(bytes_), inline_, used);
             }
         } else if (_PyBytes_Resize(&bytes_, static_cast<Py_ssize_t>(cap)) !=
@@ -145,7 +147,7 @@ class BytesWriter {
 
     PyObject *bytes_ = nullptr;  // null while writing to inline_
     char *start_ = inline_;
-    char *cur_ = inline_;         // next byte to write
+    char *cur_ = inline_;            // next byte to write
     char *end_ = inline_ + kInline;  // start + capacity
     char inline_[kInline];
 };
@@ -475,9 +477,9 @@ ND_INLINE void put_escaped(char *&out, const char *s, size_t n) {
     while (end - p >= 16) {
         uint8x16_t v = vld1q_u8(p);
         vst1q_u8(reinterpret_cast<unsigned char *>(dst), v);
-        uint8x16_t m = vorrq_u8(vcltq_u8(v, space),
-                                vorrq_u8(vceqq_u8(v, quote),
-                                         vceqq_u8(v, bslash)));
+        uint8x16_t m =
+            vorrq_u8(vcltq_u8(v, space),
+                     vorrq_u8(vceqq_u8(v, quote), vceqq_u8(v, bslash)));
         // 4 mask bits per byte, in memory order.
         uint64_t bits = vget_lane_u64(
             vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(m), 4)), 0);
@@ -503,8 +505,7 @@ ND_INLINE void put_escaped(char *&out, const char *s, size_t n) {
         // unsigned v <= 0x1f  <=>  min(v, 0x1f) == v
         __m128i m = _mm_or_si128(
             _mm_cmpeq_epi8(_mm_min_epu8(v, lowmax), v),
-            _mm_or_si128(_mm_cmpeq_epi8(v, quote),
-                         _mm_cmpeq_epi8(v, bslash)));
+            _mm_or_si128(_mm_cmpeq_epi8(v, quote), _mm_cmpeq_epi8(v, bslash)));
         unsigned bits = static_cast<unsigned>(_mm_movemask_epi8(m));
         if (ND_LIKELY(bits == 0)) {
             p += 16;
@@ -553,8 +554,8 @@ ND_INLINE void put_escaped(char *&out, const char *s, size_t n) {
         uint32_t a, b;
         std::memcpy(&a, p, 4);
         std::memcpy(&b, end - 4, 4);
-        if (ND_LIKELY(!word_needs_escape(
-                (static_cast<uint64_t>(b) << 32) | a))) {
+        if (ND_LIKELY(
+                !word_needs_escape((static_cast<uint64_t>(b) << 32) | a))) {
             std::memcpy(dst, &a, 4);
             std::memcpy(dst + r - 4, &b, 4);
             dst += r;
