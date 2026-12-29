@@ -1,0 +1,17 @@
+# Checks that find real mistakes; no style checks.
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-assignment-in-if-condition,
+  -bugprone-branch-clone,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-not-null-terminated-result,
+  -bugprone-signed-bitwise,
+  -bugprone-switch-missing-default-case,
+  clang-analyzer-*,
+  misc-unused-parameters,
+  performance-*,
+  -performance-enum-size
+WarningsAsErrors: '*'
+HeaderFilterRegex: 'csrc/'

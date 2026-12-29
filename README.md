@@ -90,7 +90,16 @@ pip install .                # wheel via scikit-build-core + CMake + nanobind
 python -m pytest tests -n 4  # with pytest-xdist; tests need faker, pytz, numpy…
 ```
 
-Python 3.12+ (CPython). Requires a C++20 compiler.
+Python 3.12+ (CPython). Requires a C++23 compiler.
+
+CI checks the C++ code with clang-format and clang-tidy (`pip install
+clang-format==23.1.8 clang-tidy==23.1.8`):
+
+```sh
+clang-format -i csrc/*.cpp csrc/*.hpp
+cmake -S . -B build/lint -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+clang-tidy -p build/lint --quiet csrc/*.cpp
+```
 
 ## License
 

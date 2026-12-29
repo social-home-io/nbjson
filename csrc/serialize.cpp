@@ -5,8 +5,10 @@
 #include <string_view>
 #include <vector>
 
-#include "common.hpp"
+#include "common.hpp"  // first: datetime.h needs Python.h before it
+
 #include <datetime.h>
+
 #include "numpy.hpp"
 #include "writer.hpp"
 
@@ -148,13 +150,12 @@ bool datetime_offset(PyObject *dt, Offset &off) {
         delta = PyObject_CallMethodNoArgs(dt, G.str_utcoffset);
     } else if (rc == 0 && (rc = nd_hasattr(tzinfo, G.str_normalize)) == 1) {
         // pytz
-        PyObject *norm =
-            PyObject_CallMethodOneArg(tzinfo, G.str_normalize, dt);
+        PyObject *norm = PyObject_CallMethodOneArg(tzinfo, G.str_normalize, dt);
         if (norm != nullptr) {
             delta = PyObject_CallMethodNoArgs(norm, G.str_utcoffset);
             Py_DECREF(norm);
         }
-    } else if (rc == 0 && (rc = nd_hasattr(tzinfo, G.str_dst)) == 1) {
+    } else if (rc == 0 && nd_hasattr(tzinfo, G.str_dst) == 1) {
         // dateutil, arrow, zoneinfo, datetime.timezone
         delta = PyObject_CallMethodOneArg(tzinfo, G.str_utcoffset, dt);
     }
@@ -705,8 +706,8 @@ class Serializer {
             // value, so neither is freed if write_items' value() clears op.
             held.keep(key);
             held.keep(value);
-            items.push_back({std::string_view(s, static_cast<size_t>(n)),
-                             value});
+            items.push_back(
+                {std::string_view(s, static_cast<size_t>(n)), value});
         }
         sort_items(items);
         return write_items(items);
@@ -748,7 +749,9 @@ class Serializer {
         FixedBuf b;
         switch (obtype(key, kopts)) {
             case ObType::None: out = "null"; return true;
-            case ObType::Bool: out = key == Py_True ? "true" : "false"; return true;
+            case ObType::Bool:
+                out = key == Py_True ? "true" : "false";
+                return true;
             case ObType::Int: {
                 int overflow = 0;
                 long long v = PyLong_AsLongLongAndOverflow(key, &overflow);
@@ -766,9 +769,7 @@ class Serializer {
                 }
                 break;
             }
-            case ObType::Float:
-                put_float(b, PyFloat_AS_DOUBLE(key));
-                break;
+            case ObType::Float: put_float(b, PyFloat_AS_DOUBLE(key)); break;
             case ObType::Datetime: {
                 char *end = write_datetime(b.cur(), key, kopts);
                 if (end == nullptr) {
@@ -795,9 +796,9 @@ class Serializer {
                 if (recursion_ >= 254) return fail(SerError::RecursionLimit);
                 PyObject *value = PyObject_GetAttr(key, G.str_value);
                 if (value == nullptr) {
-                    return fail_msg(SerError::UnsupportedType,
-                                    PyUnicode_FromString(
-                                        "enum value getter failed"));
+                    return fail_msg(
+                        SerError::UnsupportedType,
+                        PyUnicode_FromString("enum value getter failed"));
                 }
                 recursion_++;
                 bool ok = key_to_string(value, kopts, out);
@@ -961,8 +962,7 @@ class Serializer {
         PyObject *fields = PyObject_GetAttr(op, G.str_dataclass_fields);
         if (fields == nullptr || !PyDict_Check(fields)) {
             Py_XDECREF(fields);
-            return fail_msg(SerError::UnsupportedType,
-                            unserializable_msg(op));
+            return fail_msg(SerError::UnsupportedType, unserializable_msg(op));
         }
         bool ok = write_dataclass_fields_inner(op, fields);
         Py_DECREF(fields);
@@ -1009,12 +1009,12 @@ class Serializer {
             first = false;
             PyObject *value = PyObject_GetAttr(op, attr);
             if (value == nullptr) {
-                return fail_msg(SerError::UnsupportedType,
-                                PyUnicode_FromString(
-                                    "dataclass field getter failed"));
+                return fail_msg(
+                    SerError::UnsupportedType,
+                    PyUnicode_FromString("dataclass field getter failed"));
             }
-            bool ok = write_key(s, static_cast<size_t>(n)) &&
-                      this->value(value);
+            bool ok =
+                write_key(s, static_cast<size_t>(n)) && this->value(value);
             Py_DECREF(value);
             if (!ok) return false;
         }
@@ -1064,7 +1064,8 @@ class Serializer {
         switch (st) {
             case numpy::Status::Ok: return true;
             case numpy::Status::WriterError: return false;  // err already set
-            case numpy::Status::Malformed: return fail(SerError::NumpyMalformed);
+            case numpy::Status::Malformed:
+                return fail(SerError::NumpyMalformed);
             case numpy::Status::NotContiguous:
                 return fail(SerError::NumpyNotCContiguous);
             case numpy::Status::NotNativeEndian:
@@ -1220,7 +1221,8 @@ PyObject *dumps(PyObject *, PyObject *const *args, Py_ssize_t nargsf,
         if (!PyLong_CheckExact(option)) return raise_args("Invalid opts");
         int overflow = 0;
         long long v = PyLong_AsLongLongAndOverflow(option, &overflow);
-        if (overflow != 0 || v < 0 || v > static_cast<long long>(opt::MAX_OPT)) {
+        if (overflow != 0 || v < 0 ||
+            v > static_cast<long long>(opt::MAX_OPT)) {
             PyErr_Clear();
             return raise_args("Invalid opts");
         }

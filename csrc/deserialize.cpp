@@ -50,16 +50,15 @@ ND_INLINE uint64_t hash_bytes(const char *p, size_t n) {
         }
         h = (h ^ load64(p + n - 8)) * 0x94d049bb133111ebULL;
     } else if (n >= 4) {
-        uint64_t v = (static_cast<uint64_t>(load32(p)) << 32) |
-                     load32(p + n - 4);
+        uint64_t v =
+            (static_cast<uint64_t>(load32(p)) << 32) | load32(p + n - 4);
         h = (h ^ v) * 0x94d049bb133111ebULL;
     } else if (n > 0) {
-        uint64_t v = (static_cast<uint64_t>(static_cast<unsigned char>(p[0]))
-                      << 16) |
-                     (static_cast<uint64_t>(
-                          static_cast<unsigned char>(p[n >> 1]))
-                      << 8) |
-                     static_cast<unsigned char>(p[n - 1]);
+        uint64_t v =
+            (static_cast<uint64_t>(static_cast<unsigned char>(p[0])) << 16) |
+            (static_cast<uint64_t>(static_cast<unsigned char>(p[n >> 1]))
+             << 8) |
+            static_cast<unsigned char>(p[n - 1]);
         h = (h ^ v) * 0x94d049bb133111ebULL;
     }
     h ^= h >> 29;
@@ -77,8 +76,7 @@ ND_INLINE bool bytes_equal(const char *a, const char *b, size_t n) {
         return load64(a + n - 8) == load64(b + n - 8);
     }
     if (n >= 4) {
-        return load32(a) == load32(b) &&
-               load32(a + n - 4) == load32(b + n - 4);
+        return load32(a) == load32(b) && load32(a + n - 4) == load32(b + n - 4);
     }
     for (size_t i = 0; i < n; ++i) {
         if (a[i] != b[i]) return false;
@@ -245,10 +243,8 @@ ND_INLINE PyObject *scalar(yyjson_val *v) {
             return PyLong_FromLongLong(unsafe_yyjson_get_sint(v));
         case YYJSON_TYPE_NUM | YYJSON_SUBTYPE_REAL:
             return PyFloat_FromDouble(unsafe_yyjson_get_real(v));
-        case YYJSON_TYPE_NULL | YYJSON_SUBTYPE_NONE:
-            return Py_NewRef(Py_None);
-        case YYJSON_TYPE_BOOL | YYJSON_SUBTYPE_TRUE:
-            return Py_NewRef(Py_True);
+        case YYJSON_TYPE_NULL | YYJSON_SUBTYPE_NONE: return Py_NewRef(Py_None);
+        case YYJSON_TYPE_BOOL | YYJSON_SUBTYPE_TRUE: return Py_NewRef(Py_True);
         case YYJSON_TYPE_BOOL | YYJSON_SUBTYPE_FALSE:
             return Py_NewRef(Py_False);
         default:
@@ -257,18 +253,18 @@ ND_INLINE PyObject *scalar(yyjson_val *v) {
     }
 }
 
-ND_INLINE bool is_container(yyjson_val *v) {
-    return unsafe_yyjson_is_ctn(v);
-}
+ND_INLINE bool is_container(yyjson_val *v) { return unsafe_yyjson_is_ctn(v); }
 
 ND_INLINE yyjson_val *next_of(yyjson_val *v) {
-    return is_container(v) ? reinterpret_cast<yyjson_val *>(reinterpret_cast<uint8_t *>(v) + v->uni.ofs) : v + 1;
+    return is_container(v) ? reinterpret_cast<yyjson_val *>(
+                                 reinterpret_cast<uint8_t *>(v) + v->uni.ofs)
+                           : v + 1;
 }
 
 // A container whose remaining children are built later.
 struct Frame {
-    PyObject *obj;      // borrowed: owned by its parent (or the root)
-    yyjson_val *next;   // next child (array) or next key (object)
+    PyObject *obj;     // borrowed: owned by its parent (or the root)
+    yyjson_val *next;  // next child (array) or next key (object)
     size_t index;
     size_t len;
     bool is_obj;
@@ -335,7 +331,7 @@ PyObject *build(yyjson_val *root) {
     // The container being filled is described by these locals (kept out of
     // a struct so they stay in registers); its parents wait on the stack.
     // One loop per container kind keeps the per-item work small.
-    PyObject *obj = top;                           // borrowed, see Frame
+    PyObject *obj = top;  // borrowed, see Frame
     yyjson_val *next = unsafe_yyjson_get_first(root);
     size_t index = 0;
     size_t len = unsafe_yyjson_get_len(root);
@@ -425,8 +421,10 @@ fail:
 ND_COLD PyObject *raise_loads(const char *msg, PyObject *doc, Py_ssize_t pos) {
     PyObject *m = PyUnicode_FromString(msg);
     PyObject *p = PyLong_FromSsize_t(pos);
-    if (doc == nullptr) doc = PyUnicode_New(0, 0);
-    else Py_INCREF(doc);
+    if (doc == nullptr)
+        doc = PyUnicode_New(0, 0);
+    else
+        Py_INCREF(doc);
     if (m && p && doc) {
         PyObject *args = PyTuple_Pack(3, m, doc, p);
         if (args != nullptr) {
@@ -526,8 +524,8 @@ static PyObject *loads_inner(PyObject *obj) {
 
     PyObject *result = nullptr;
     if (len == 0) {
-        result = raise_loads("Input is a zero-length, empty document", nullptr,
-                             0);
+        result =
+            raise_loads("Input is a zero-length, empty document", nullptr, 0);
     } else if (len == 2 && data[0] == '[' && data[1] == ']') {
         result = PyList_New(0);
     } else if (len == 2 && data[0] == '{' && data[1] == '}') {
